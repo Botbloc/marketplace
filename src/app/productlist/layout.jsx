@@ -1,15 +1,11 @@
 // app/layout.tsx
 import { Suspense } from "react";
 export const metadata = {
-  title: 'Next.js App with Sidebar',
-  description: 'Plain CSS Sidebar Layout',
+    title: "Shop robotics components | BotBloc",
+    description:
+        "Discover modular robotics components, compare specifications, and find the right building blocks for your next project.",
 };
 
 export default function layout({ children }) {
-  return (
-    <Suspense fallback={null}>
-      {children}
-    </Suspense>
-    
-  );
+    return <Suspense fallback={null}>{children}</Suspense>;
 }

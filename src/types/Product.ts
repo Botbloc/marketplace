@@ -42,6 +42,7 @@ export type ProductFilters = {
   shipping?: string;
   brand?: string[];
   sort?: string;
+  order?: "asc" | "desc";
 };
 
 export type ProductsResponse = {

@@ -1,6 +1,6 @@
 // Accordion.jsx
 "use client";
-import React, { useState,useRef, useEffect } from "react";
+import React, { useState,useRef, useEffect, useId } from "react";
 import useContainerWidth from "../hooks/useContainerWidth";
 
 export default function Accordion({ 
@@ -13,6 +13,7 @@ export default function Accordion({
   
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const contentId = useId();
   const [isNarrow, setIsNarrow] = useState(false);  
   const { ref, width } = useContainerWidth();
 
@@ -23,7 +24,7 @@ export default function Accordion({
     else{
       setIsNarrow(false);
     }
-  },[width]);
+  },[width, breakpoint]);
 
   const handleToggle = () => {
     // If it's mobile-only, desktop clicks will be disabled via CSS,
@@ -48,6 +49,8 @@ export default function Accordion({
         type="button"
         className={`accordion-header ${open ? "open" : ""}`}
         onClick={handleToggle}
+        aria-expanded={mobileOnly ? undefined : open}
+        aria-controls={contentId}
       >
         <span>{title}</span>
         <span className="chevron" aria-hidden="true">
@@ -55,7 +58,7 @@ export default function Accordion({
         </span>
       </button>
 
-      <div className={`accordion-body ${open ? "open" : ""}`}>{children}</div>
+      <div id={contentId} className={`accordion-body ${open ? "open" : ""}`} inert={!mobileOnly && !open}>{children}</div>
     </div>
   );
 }

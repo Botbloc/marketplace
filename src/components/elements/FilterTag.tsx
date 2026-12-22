@@ -1,40 +1,64 @@
 "use client";
 import React from "react";
+import BlocIcon from "./BlocIcon";
 
-const FilterTag = ({filters, filterLabels, updateUrl}) => {
-        return Object.entries(filters)
-        .filter(([key, value]) =>
-        key !== "page" &&
-        value !== undefined &&
-        value !== "" &&
-        value !== null
-        )
-        .map(([key, value]) => {
-            const label = filterLabels[key] || key; 
-            return(
-                <>
-                    <div key={label} className="tag">
-                        <div className="tag_detail">
-                            {label}: {value}
-                        </div>
-                        <div
-                            className="remove_tag"
-                            onClick={()=>{
-                                updateUrl({[key] : undefined})
-                            }}
-                        >
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16px" height="16px" viewBox="0 0 24 24">
-                                <rect x="0" fill="none" width="24" height="24"/>
-                                <g>
-                                <path d="M18.36 19.78L12 13.41l-6.36 6.37-1.42-1.42L10.59 12 4.22 5.64l1.42-1.42L12 10.59l6.36-6.36 1.41 1.41L13.41 12l6.36 6.36z"/>
-                                </g>
-                            </svg>
-                        </div>
-                    </div>  
-                    
-                </>
+type FilterTagProps = {
+    filters: Record<string, unknown>;
+    filterLabels: Record<string, string>;
+    updateUrl: (patch: Record<string, unknown>) => void;
+};
+
+const valueLabels: Record<string, string> = {
+    in_stock: "In stock",
+    preorder: "Preorder",
+    out_of_stock: "Out of stock",
+    new: "New",
+    refurbished: "Refurbished",
+    used_like_new: "Used, like new",
+    used_good: "Used, good",
+    uk: "United Kingdom",
+    eu: "European Union",
+    us: "United States",
+    domestic: "Domestic",
+    international: "International",
+};
+
+const FilterTag = ({ filters, filterLabels, updateUrl }: FilterTagProps) => (
+    <>
+        {Object.entries(filters)
+            .filter(
+                ([key, value]) =>
+                    !["page", "sort", "cursor"].includes(key) &&
+                    value !== undefined &&
+                    value !== null &&
+                    value !== "" &&
+                    value !== false
             )
-             
-        })
-    }
+            .flatMap(([key, value]) =>
+                (Array.isArray(value) ? value : [value]).map((item) => {
+                    const label = filterLabels[key] || key;
+                    const displayValue = valueLabels[String(item)] || String(item);
+                    return (
+                        <button
+                            type="button"
+                            key={`${key}-${item}`}
+                            className="tag"
+                            aria-label={`Remove ${label}: ${displayValue}`}
+                            onClick={() =>
+                                updateUrl({
+                                    [key]: Array.isArray(value)
+                                        ? value.filter((entry) => entry !== item)
+                                        : undefined,
+                                })
+                            }
+                        >
+                            <span>{item === true ? label : `${label}: ${displayValue}`}</span>
+                            <BlocIcon name="close" size={13} />
+                        </button>
+                    );
+                })
+            )}
+    </>
+);
+
 export default FilterTag;

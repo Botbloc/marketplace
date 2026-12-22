@@ -1,368 +1,251 @@
-    "use client";
-    import React, { useContext,useRef } from "react";
-    import {useEffect, useState} from "react";
-    import image1 from "../../assets/images/placeholder.jpg";
-    import image2 from "../../assets/images/landscape-placeholder.svg";
-    import product_logic from "../../global_quantity/ProductContext";
-    import cart_logic from "../../global_quantity/CartContext";
-    import SidebarContext from "../../global_quantity/SidebarContext";
-    import Notification from "../../components/elements/Notification";
-    import {useRouter,notFound} from "next/navigation";
-    import SidebarLayer from "../../components/layout/SidebarLayer";
-    import SlideButton from "../elements/SlideButton";
-    import {useProductByID} from "../hooks/useProductByID";
+"use client";
+import React, { useContext, useState } from "react";
+import Link from "next/link";
+import CartContext from "../../global_quantity/CartContext";
+import Notification from "../elements/Notification";
+import BlocIcon from "../elements/BlocIcon";
+import ProductGallery from "./ProductGallery";
+import ProductDetails from "./ProductDetails";
+import { useProductByID } from "../hooks/useProductByID";
+import { formatProductPrice } from "../../utils/productPresentation";
 
-    // we need image, price, products detail
+const ProductPurchase = ({ product }) => {
+    const { addCart } = useContext(CartContext);
+    const [quantity, setQuantity] = useState(1);
+    const [adding, setAdding] = useState(false);
+    const [message, setMessage] = useState("");
+    const [toastVisible, setToastVisible] = useState(false);
+    const stockKnown = Number.isFinite(product.stock);
+    const unavailable =
+        !product.preorder &&
+        ((stockKnown && product.stock <= 0) || /out.of.stock/i.test(product.status || ""));
+    const maxQuantity =
+        stockKnown && !product.preorder ? Math.max(0, Math.floor(product.stock)) : undefined;
+    const hasPrice =
+        product.price !== undefined &&
+        product.price !== null &&
+        product.price !== "" &&
+        Number.isFinite(Number(product.price));
+    const quantityValid =
+        Number.isInteger(quantity) &&
+        quantity >= 1 &&
+        (maxQuantity === undefined || quantity <= maxQuantity);
+    const specs = Object.entries(product.specs || {}).slice(0, 2);
+    const name = product.product_name || product.name || "Robotics component";
+    const stockText = product.preorder
+        ? "Available to preorder"
+        : unavailable
+        ? "Out of stock"
+        : product.status || (stockKnown ? "In stock" : "Check availability");
 
-    // api call, now load with preloaded iamges
-    //const loadImage = async () =>{  
+    const updateQuantity = (value) => {
+        if (value === "") return setQuantity("");
+        const next = Number(value);
+        if (Number.isInteger(next) && next >= 1)
+            setQuantity(Math.min(next, maxQuantity || Infinity));
+    };
 
-    //}
-
-    const product_detail_template = {
-        "product_name": "Product 1",
-        "price" : 0,
-        "currency" : "$",
-        "description": "Template Description",
-        "Specs" : {
-            "spec 1" : 0,
-            "spec 2" : 0,
-            "spec 3" : 0,
-            "spec 4" : 0,
-        },
-        "review" : {
-            "user 1" : {
-                "stars" : 5,
-                "remark" : "Template Remark"
-            },
-            "user 2" : {
-                "stars" : 5,
-                "remark" : "Template Remark"
-            }
-        }
-        
-    }
-
-
-    // storing iamges for rotation
-    let product_iamges = [
-        {"id" : 0 ,"img_src" : image1},
-        {"id" : 1 ,"img_src" : image2},
-        {"id" : 2 ,"img_src" : image1},
-        {"id" : 3 ,"img_src" : image2},
-        {"id" : 4 ,"img_src" : image1},
-        {"id" : 5 ,"img_src" : image2},
-        {"id" : 6 ,"img_src" : image2},
-        {"id" : 7 ,"img_src" : image2}
-    ]
-
-
-    const Product = ({productID,...prop})=>{
-        const router = useRouter();
-        const [toastVisible, setToastVisible] = useState(false);
-        const [Display, setDisplay] = useState();
-        const [display_pointer, setDisplay_pointer] = useState(0);
-        const {addCart} = useContext(cart_logic);
-        const [noti_msg, setNoti_msg] = useState("");
-        const {isOpen, openSidebar, sidebarContent} = useContext(SidebarContext);
-        //const {products, findProductByID} = useContext(product_logic);
-        const option = [{},{},{},{}];
-        const thumbRefs = useRef([]);
-        const [product_detail, setProduct_detail] = useState(null);
-        // switch between Detail, Statistics, and review
-        const [TextType, setTextType] = useState("Overview");
-        const [quantity, setQuantity] = useState(0);
-        const {product, loading, error} = useProductByID(productID);
-
-        const setQuan = (type, quan) =>{
-            if (type === "+"){
-                setQuantity(quantity+1);
-            }
-            else if (type === "-"){
-                if (quantity >0){
-                    setQuantity(quantity-1);
-                }
-            }
-            else if (type === "NA"){
-                setQuantity(quan);
-            }
-        }
-
-        useEffect(()=>{
-            setDisplay(product_iamges[display_pointer].img_src);
-            //loadImage; // call api to draw images from drive to local 
-        },[display_pointer])
-
-        useEffect(() => {
-            console.log("loading: ", loading);
-            console.log("error: ", error);
-            console.log("product: ", product);
-            if (loading) return;
-
-            if (error || !product) {
-                console.error("Product load failed:", error);
-                setProduct_detail(null);
-                router.push("/product");
-
-                // optional: redirect or show a fallback UI
-                // router.replace("/product");
-                return;
-            }
-
-             setProduct_detail(product);
-            return;
-        }, [product, loading, error, router]);
-
-
-        const confirmToCart = async (e) => {
-            const reply = await addCart(productID, Number(quantity), product);
+    const confirmToCart = async () => {
+        if (!quantityValid || unavailable || !hasPrice || adding) return;
+        setAdding(true);
+        try {
+            const reply = await addCart(product.id, quantity, product);
+            setMessage(reply || "Unable to add this component. Please try again.");
+        } catch {
+            setMessage("Unable to add this component. Please try again.");
+        } finally {
             setToastVisible(true);
-            setNoti_msg(reply);
+            setAdding(false);
         }
+    };
 
-        const onQuanChange = (value)=>{
-            if ((Number(value) >= 0 && /^[0-9]*$/.test(value))){
-                setQuan("NA",value);
-            }
-            
-        }
-
-        const setDetailTextDisplay = () => {
-            if (TextType == "Overview"){
-                return(
-                    <div>
-                        <h1>Overview</h1>
-                        <p>{product_detail?.description}</p>
-                    </div>
-                )
-            }
-            else if (TextType == "Specs"){
-                return(
-                    <ul>
-                        {   product_detail?.specs &&
-                            Object.entries(product_detail?.specs).map(([key, value])=> (
-                                <li key={key}>
-                                    <span className="key">{key}</span>
-                                    <span className="value">{value}</span>
-                                    
-                                </li>
-                            ))
-                        }
-                        
-                        
-                    </ul>
-                )
-            }
-            else if (TextType == "Review"){
-                return(
-                        <ul>
-                            { product_detail?.review &&
-                            Object.entries(product_detail?.review).map((id, {stars, remark})=> {
-                                <div>
-                                    <h3>id</h3>
-                                    <ul>
-                                        <li>Stars: {stars}</li>
-                                        <li>Remark: {remark}</li>
-                                    </ul>
-                                </div>
-                                
-                            })}
-                        </ul>
-                )
-            }
-            else if (TextType === "Compatibility"){
-                return(
-                    <div>
-                        <h1>Compatibility</h1>
-                            
-                    </div>
-                )
-                
-            }
-            else{
-                return(
-                    <div>
-                        <h3>Error in display</h3>
-                    </div>
-                )
-            }
-
-        }
-
-        const switch_img = (dir) => {
-            if (dir === 0 && display_pointer != 0){
-                setDisplay_pointer(display_pointer-1); 
-            }
-            else if (dir===1 && display_pointer < product_iamges.length -1){
-                setDisplay_pointer(display_pointer+1); 
-            }
-            console.log("display_pointer: ",display_pointer);
-        }
-
-        
-
-        useEffect(() => {
-            const el = thumbRefs.current[display_pointer];
-            if (!el) return;
-
-            el.scrollIntoView({
-                behavior: "smooth",
-                inline: "center",   // horizontally center in the strip if possible
-                block: "nearest",   // don't scroll vertically
-            });
-        }, [display_pointer]);
-
-
-        if (loading) return <p>Loading product...</p>;
-        if (error) return <p>{error}</p>;
-        if (!product_detail) return <p>Loading…</p>;
-
-        if (product_detail){
-            return(   
-            <>  
-                <SidebarLayer header="Other Options"/>
-                <Notification
-                        message={noti_msg}
-                        visible={toastVisible}
-                        onClose={() => setToastVisible(false)}
-                    />
-                {
-                Display && 
-                <div className="product">
-                <div className="product_upper">
-                        <div className=" left-pane" >
-                            <div className="Big_Img">
-                                
-                                {//console.log("DIsplay: ",Display)
-                                }
-                                <SlideButton dir="left" onClick={() => switch_img(0)} />
-                                <img src={Display.src} className="large_img_config"/>
-                                <SlideButton dir="right" onClick={() => switch_img(1)} />
-                            </div>
-                            <ul className="small_Imgs">
-                                {(product_iamges).map(({id,img_src}) => (
-                                    
-                                    <li className={`small_img_icon ${id === display_pointer ? 'highlight': ''}`} key={id}>
-                                        {//console.log("image src: ", img_src)
-                                        }
-                                        
-                                        <img 
-                                            id={id}
-                                            src={img_src.src} 
-                                            ref={el => thumbRefs.current[id] = el}
-                                            className="small_img_config"
-                                            onClick={() => setDisplay_pointer(id)}
-                                        />
-                                        
-                                    </li>
-                                ))}
-                            </ul>
-                            
+    return (
+        <div className="bloc-product-summary">
+            <div className="bloc-product-title">
+                <p className="bloc-eyebrow">{product.category || "Robotics components"}</p>
+                <h1>{name}</h1>
+                <div className="bloc-product-meta">
+                    <span>SKU: {product.id}</span>
+                    {Number.isFinite(product.rating) && product.rating > 0 && (
+                        <span className="bloc-rating">
+                            ★ {Math.min(5, product.rating).toFixed(1)} / 5
+                        </span>
+                    )}
+                    {product.condition && (
+                        <span className="bloc-condition">
+                            {product.condition.replace(/[_-]/g, " ")}
+                        </span>
+                    )}
+                </div>
+                {product.description && (
+                    <p className="bloc-product-description">{product.description}</p>
+                )}
+            </div>
+            {specs.length > 0 && (
+                <dl className="bloc-spec-preview">
+                    {specs.map(([key, value]) => (
+                        <div key={key}>
+                            <dt>{key}</dt>
+                            <dd>{String(value)}</dd>
                         </div>
-
-                        <div className="right-pane">
-                            <div className="price_tag">
-                                <h5 className="id_text" >{product_detail?.id}</h5>
-                                <h4>{product_detail?.product_name}</h4>
-                                <h5>{product_detail?.description}</h5>
-                                <h5 className="status_text">{product_detail?.status + " | " + product_detail?.delivery_status }</h5>
-                                <h5>Producer(placeholder)</h5>
-                                <div className="review">
-                                    {Array.from({ length : Math.round(product_detail?.rating)}, (_,i)=>(
-                                        <span key={"full-" + i} className="star">★</span>
-                                    ))}
-                                    {/* Empty stars */}
-                                    {Array.from({ length: 5 - Math.round(product_detail?.rating) }, (_, i) => (
-                                        <span key={"empty-" + i} className="star">☆</span>
-                                    ))}
-                                    <span>({(product_detail?.rating.toFixed(1))})</span>
-                                    <span>({product_detail?.review? product_detail?.review.length : 0 })</span>
-                                </div>
-                                <h3>{product_detail?.currency + " " + product_detail?.price}</h3>
-                            </div>
-                            <div className="spec_module" onClick={() => openSidebar()}>
-                                <div className="spec_text">
-                                    <h5>Options</h5>
-                                    <span>{"View All >>"}</span>
-                                </div>
-                                <div className="Option_buttons">
-                                    {option.map((item)=>(
-                                        <button
-                                            onClick={(e)=>{
-                                                e.stopPropagation();
-                                            }}
-                                        >
-                                            {<img src={image2.src}/>
-                                            }
-                                        </button>
-                                    ))}
-                                </div>
-                                
-                                
-                            </div>
-                             
-                                
-                            <div className="buy-module-container">
-                        
-                            <div className="buy_quantity">
-                                <button onClick={()=> setQuan("-")}>-</button>
-                                <input type="text" onChange={(e)=> {onQuanChange(e.target.value)}} value={quantity}></input>
-                                <button onClick={()=> setQuan("+")}>+</button>  
-
-                            </div>
-                            <button onClick={(e)=> confirmToCart()} className="confirm_button">Add to cart</button>
-                            </div>             
-                                
-                            
-                            
-                        </div>
+                    ))}
+                </dl>
+            )}
+            <div className="bloc-purchase-card">
+                <div className="bloc-price-row">
+                    <div>
+                        <span className="bloc-price-label">Component price</span>
+                        <p className="bloc-product-price">
+                            {formatProductPrice(product.price, product.currency)}
+                        </p>
+                    </div>
+                    <span className={`bloc-availability${unavailable ? " is-unavailable" : ""}`}>
+                        <span className="bloc-status-dot" />
+                        {stockText}
+                    </span>
                 </div>
-                
-                <div className="Product_detail">
-                    <ul className="detail_buttons">
-                        <li>
-                            <button onClick={() =>setTextType("Overview")} className={
-                                TextType == "Overview" ? 'selected' : ''}>
-                                    Overview
-                            </button>
-                        </li>
-                        <li>
-                            <button onClick={() =>setTextType("Specs")} className={
-                                TextType == "Specs" ? 'selected' : ''}>
-                                    Specs
-                            </button>
-                        </li>
-                        <li>
-                            <button onClick={() => setTextType("Compatibility")} className={
-                                TextType == "Compatibility" ? 'selected' : ''}>
-                                    Compatibility
-                            </button>
-                        </li>
-                        <li>
-                            <button onClick={() => setTextType("Review")} className={
-                                TextType == "Review" ? 'selected' : ''}>
-                                    Review
-                            </button>
-                        </li>
-                        <div className="borderline"></div>
-                    </ul>
-                    <div className="detail_text">
-                        {setDetailTextDisplay()}
+                {product.delivery_status && (
+                    <p className="bloc-delivery-note">
+                        <BlocIcon name="truck" size={17} />
+                        {product.delivery_status}
+                    </p>
+                )}
+                <label className="bloc-quantity-label" htmlFor="product-quantity">
+                    Quantity
+                    {stockKnown && product.stock > 0 && <span>{product.stock} available</span>}
+                </label>
+                <div className="bloc-purchase-actions">
+                    <div className="bloc-quantity-control">
+                        <button
+                            type="button"
+                            aria-label="Decrease quantity"
+                            onClick={() => updateQuantity(Number(quantity) - 1)}
+                            disabled={adding || unavailable || Number(quantity) <= 1}
+                        >
+                            <BlocIcon name="minus" size={16} />
+                        </button>
+                        <input
+                            id="product-quantity"
+                            type="number"
+                            inputMode="numeric"
+                            min="1"
+                            max={maxQuantity}
+                            step="1"
+                            value={quantity}
+                            onChange={(event) => updateQuantity(event.target.value)}
+                            onBlur={() => {
+                                if (!quantityValid) setQuantity(1);
+                            }}
+                            disabled={adding || unavailable}
+                        />
+                        <button
+                            type="button"
+                            aria-label="Increase quantity"
+                            onClick={() => updateQuantity(Number(quantity) + 1)}
+                            disabled={
+                                adding ||
+                                unavailable ||
+                                (maxQuantity !== undefined && Number(quantity) >= maxQuantity)
+                            }
+                        >
+                            <BlocIcon name="plus" size={16} />
+                        </button>
+                    </div>
+                    <button
+                        type="button"
+                        className="bloc-button bloc-button-accent"
+                        onClick={confirmToCart}
+                        disabled={adding || unavailable || !quantityValid || !hasPrice}
+                    >
+                        <BlocIcon name="bag" size={19} />
+                        {adding
+                            ? "Adding…"
+                            : unavailable
+                            ? "Out of stock"
+                            : !hasPrice
+                            ? "Price on request"
+                            : product.preorder
+                            ? "Preorder"
+                            : "Add to cart"}
+                    </button>
+                </div>
+                <p className="bloc-purchase-note">
+                    {unavailable
+                        ? "Contact us for restock information."
+                        : "Check specifications and delivery details before ordering."}
+                </p>
+            </div>
+            <div className="bloc-product-help">
+                <span>
+                    <BlocIcon name="tools" size={19} />
+                    Need a hand with your build?
+                </span>
+                <Link href="/contact_us" className="bloc-text-link">
+                    Let’s talk
+                    <BlocIcon name="arrow" size={16} />
+                </Link>
+            </div>
+            <Notification
+                message={message}
+                visible={toastVisible}
+                onClose={() => setToastVisible(false)}
+            />
+            <span className="visually-hidden" role="status">
+                {toastVisible ? message : ""}
+            </span>
+        </div>
+    );
+};
+
+const Product = ({ productID }) => {
+    const { product, loading, error } = useProductByID(productID);
+
+    return (
+        <div className="bloc-product-content bloc-container">
+            <nav className="bloc-breadcrumb" aria-label="Breadcrumb">
+                <Link href="/">Home</Link>
+                <span aria-hidden="true">/</span>
+                <Link href="/productlist">Marketplace</Link>
+                <span aria-hidden="true">/</span>
+                <span aria-current="page">
+                    {loading ? "Component" : product?.product_name || product?.name || "Component"}
+                </span>
+            </nav>
+            {loading ? (
+                <div className="bloc-product-loading" role="status">
+                    <div className="bloc-loading-art">
+                        <BlocIcon name="cube" size={48} />
+                    </div>
+                    <div>
+                        <p className="bloc-eyebrow">Finding your building block</p>
+                        <h1>Loading component…</h1>
+                        <p>The details are on their way.</p>
                     </div>
                 </div>
-                
+            ) : error || !product ? (
+                <div className="bloc-product-empty" role="alert">
+                    <BlocIcon name="cube" size={40} />
+                    <h1>This component is unavailable.</h1>
+                    <p>
+                        We couldn’t load the product details. Try again shortly, or explore the
+                        marketplace.
+                    </p>
+                    <Link href="/productlist" className="bloc-button bloc-button-primary">
+                        Back to marketplace
+                        <BlocIcon name="arrow" size={18} />
+                    </Link>
                 </div>
-                }
-                
-                {//set it to layout and add a context for it
-                }
-                
-            </>
-        )
-        }
-        
+            ) : (
+                <>
+                    <div className="bloc-product-layout">
+                        <ProductGallery key={productID} product={product} />
+                        <ProductPurchase key={productID} product={product} />
+                    </div>
+                    <ProductDetails key={productID} product={product} />
+                </>
+            )}
+        </div>
+    );
+};
 
-        
-    }
-
-    export default Product;
+export default Product;

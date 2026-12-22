@@ -10,6 +10,7 @@ export function useProducts(filters: ProductFilters) {
   const [initialLoading, setInitialLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
+  const [requestVersion, setRequestVersion] = useState(0);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(true);
   const isFetchingRef = useRef(false);
@@ -82,7 +83,7 @@ export function useProducts(filters: ProductFilters) {
         clearTimeout(cooldownRef.current);
       }
     };
-  }, [fetchInitialProducts]);
+  }, [fetchInitialProducts, requestVersion]);
 
 
   return {
@@ -92,5 +93,6 @@ export function useProducts(filters: ProductFilters) {
     loadingMore,
     hasMore,
     loadMore,
+    retry: () => setRequestVersion(version => version + 1),
   };
 }

@@ -1,0 +1,186 @@
+@use "../base/variables" as *;
+
+// Shared component colours do not depend on a page wrapper.
+.bloc-page,
+.product_display,
+.bloc-product-card {
+    --bloc-ink: #{$primary-color};
+    --bloc-muted: #646c78;
+    --bloc-paper: #ffffff;
+    --bloc-line: #dbe0e7;
+    --bloc-accent: #{$accent-color};
+    --bloc-tone: #436585;
+    color: var(--bloc-ink);
+    font-family: Arial, Helvetica, sans-serif;
+    line-height: 1.6;
+}
+
+.bloc-page {
+    background: var(--bloc-paper);
+    padding-top: clamp(80px, 9vh, 100px);
+    padding-bottom: 80px;
+    @media (max-width: 600px) {
+        padding-top: clamp(60px, 8vh, 90px);
+        padding-bottom: 44px;
+    }
+}
+
+.bloc-page,
+.product_display {
+    *,
+    *::before,
+    *::after {
+        box-sizing: border-box;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+        margin: 0;
+    }
+    h1,
+    h2,
+    h3 {
+        text-wrap: balance;
+    }
+    a {
+        color: inherit;
+        text-decoration: none;
+    }
+    button,
+    input {
+        font: inherit;
+    }
+    button {
+        cursor: pointer;
+    }
+    svg {
+        flex-shrink: 0;
+    }
+    :is(a, button, input):focus-visible {
+        outline: 3px solid #436585;
+        outline-offset: 5px;
+    }
+
+    .bloc-container {
+        width: min(1240px, calc(100% - 96px));
+        margin-inline: auto;
+    }
+    .bloc-eyebrow {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1.5px;
+        text-transform: uppercase;
+        line-height: 1.5;
+    }
+    .bloc-status-dot {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        flex-shrink: 0;
+        border-radius: 50%;
+        background: #5e81ae;
+    }
+    .bloc-text-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+        transition: color 0.2s;
+        &:hover {
+            color: var(--bloc-tone);
+        }
+    }
+    .bloc-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        padding: 15px 21px;
+        min-height: 50px;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1.4;
+        transition: background 0.2s, transform 0.2s;
+        &:hover {
+            transform: translateY(-2px);
+        }
+        &:disabled {
+            cursor: not-allowed;
+            opacity: 0.5;
+            transform: none;
+        }
+    }
+    .bloc-button-primary {
+        background: var(--bloc-ink);
+        color: #fff;
+        &:hover {
+            background: #232f46;
+            color: #fff;
+        }
+    }
+    .bloc-button-accent {
+        background: var(--bloc-accent);
+        color: var(--bloc-ink);
+        &:hover {
+            background: #8eb9e7;
+        }
+    }
+    .bloc-section-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        gap: 24px;
+        margin-bottom: 27px;
+        .bloc-eyebrow {
+            color: var(--bloc-tone);
+            margin-bottom: 10px;
+        }
+        h2 {
+            font-size: clamp(26px, 2.6vw, 35px);
+            font-weight: 600;
+            letter-spacing: -1.3px;
+            line-height: 1.2;
+        }
+        .bloc-section-description {
+            margin-top: 10px;
+            font-size: 14px;
+            color: var(--bloc-muted);
+        }
+        > .bloc-text-link {
+            margin-bottom: 4px;
+        }
+    }
+
+    @media (max-width: 1000px) {
+        .bloc-container {
+            width: calc(100% - 56px);
+        }
+    }
+    @media (max-width: 600px) {
+        .bloc-container {
+            width: calc(100% - 36px);
+        }
+        .bloc-section-heading {
+            align-items: flex-start;
+            flex-direction: column;
+            gap: 15px;
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+            animation: none !important;
+            transition: none !important;
+            scroll-behavior: auto !important;
+        }
+    }
+}

@@ -1,126 +1,86 @@
-"use client";
-import React from 'react';
-import {useContext, useEffect,useState, useRef} from "react";
-import placeholder from '../../assets/images/placeholder.jpg';
-import { usePathname } from 'next/navigation';
+import React from "react";
+import Link from "next/link";
+import BlocIcon from "../elements/BlocIcon";
+import SectionHeading from "../elements/SectionHeading";
 
+const cards = [
+    {
+        className: "bloc-feature-main",
+        eyebrow: "For businesses",
+        title: "Your next step in automation.",
+        description:
+            "Explore how robotics can fit into your workflow, from a single task to a bigger ambition.",
+        href: "/uses_cases",
+        link: "Explore use cases",
+        icon: "grid",
+    },
+    {
+        className: "bloc-feature-about",
+        eyebrow: "Meet BotBloc",
+        title: "Built around possibility.",
+        description: "Get to know the idea behind our modular robotics ecosystem.",
+        href: "/about",
+        link: "Our story",
+        icon: "cube",
+    },
+    {
+        className: "bloc-feature-invest",
+        eyebrow: "For investors",
+        title: "Help shape what’s next.",
+        description: "Discover our vision for a more accessible robotics future.",
+        href: "/investors",
+        link: "Explore the opportunity",
+        icon: "motion",
+    },
+    {
+        className: "bloc-feature-sell",
+        eyebrow: "For creators",
+        title: "You build it. Let’s bring it further.",
+        description: "Find a home for your components in the BotBloc marketplace.",
+        href: "/selling-with-us",
+        link: "Build and sell with us",
+        icon: "tools",
+    },
+];
 
-// later needa set it to support different plane style
-const MultiWindowDisplay = () => {
-  const [image, setImage] = useState('');
-  const pathname = usePathname();
-  const gridRef = useRef(null);
-
-  const getBackground = (numbering) => {
-    switch (numbering) {
-      case 0:
-        return '/images/home.jpg';
-      case 1:
-        return '/images/about.jpg';
-      case 2:
-        return '/images/about.jpg';
-      case 3:
-        return '/images/about.jpg';
-      default:
-        return '/images/default.jpg';
-    }
-  };
-
-  const [atTop, setAtTop] = useState(true);
-
-  // Watch for scroll to top
-  useEffect(() => {
-    const onScroll = () => {
-      if (window.scrollY === 0) {
-        setAtTop(true);
-      } else if (atTop) {
-        setAtTop(false);
-      }
-    };
-    window.addEventListener("scroll", onScroll);
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [atTop]);
-
-  useEffect(() =>{
-    setImage(placeholder);
-    const cards = gridRef.current.querySelectorAll(".box") ?? [];
-
-    // 🧼 reset cards whenever we reach top
-    if (atTop) {
-      cards.forEach((card) => {
-        card.classList.remove("visible");
-        card.style.opacity = "0";
-        card.style.removeProperty("animation");
-        card.style.removeProperty("animationDelay");
-        card.style.removeProperty("opacity");
-        card.style.removeProperty("transform");
-      });
-    }
-
-
-    const observer = new IntersectionObserver(
-      (entries, obs) => {
-        entries.forEach((entry, i) => {
-          if (entry.isIntersecting) {
-            const el = entry.target;
-            // add stagger via delay
-            el.style.animationDelay  = `${i * 400}ms`;
-            el.classList.add("visible");
-
-            // 🧼 release animation so :hover can win afterwards
-            const onEnd = () => {
-              el.style.animation = "none";
-              el.style.opacity = "1";
-              el.removeEventListener("animationend", onEnd);
-            };
-            el.addEventListener("animationend", onEnd, { once: true });
-
-
-            obs.unobserve(el); // only animate once
-          }
-        });
-      },
-      { threshold: 0.35 } // trigger when 35% is visible
-    );
-
-    cards.forEach((card) => observer.observe(card));
-    return () => observer.disconnect();
-  },[atTop])
-
-
-  return (
-    <div className="grid">
-      
-        {/*<img src={image} alt="" className="profile" />*/}
-        
-        <div className="card_container" ref={gridRef}>
-          <div className="box tall">
-              <span className="span_header">Use cases for SMEs</span>
-              <span className='learn_more'>→ Learn more</span>
-          </div>
-          
-          <div className=" box small">  
-              <span className="span_header">Investment Opportunity</span>
-              <span className='learn_more'>→ Learn more</span>
-          </div>
-            
-          <div className=" box small">
-              <span className="span_header">About us</span>
-              <span className='learn_more'>→ Learn more</span>
-          </div>
-            
-          <div className="box wide ">
-              <span className="span_header">Develop and sell with us</span>
-              <span className='learn_more'>→ Learn more</span>
-          </div>
-  
+const MultiWindowDisplay = () => (
+    <section className="bloc-ecosystem bloc-container" aria-labelledby="ecosystem-heading">
+        <SectionHeading
+            eyebrow="More than a marketplace"
+            title={<span id="ecosystem-heading">A place for your next move.</span>}
+            description="Find the parts, the possibilities, and your place in robotics."
+        />
+        <div className="bloc-feature-grid">
+            {cards.map((card) => (
+                <Link
+                    key={card.href}
+                    href={card.href}
+                    className={`bloc-feature-card ${card.className}`}
+                >
+                    <span className="bloc-feature-icon">
+                        <BlocIcon name={card.icon} size={25} />
+                    </span>
+                    <div>
+                        <p className="bloc-eyebrow">{card.eyebrow}</p>
+                        <h3>{card.title}</h3>
+                        <p>{card.description}</p>
+                    </div>
+                    <span className="bloc-feature-link">
+                        {card.link}
+                        <BlocIcon name="diagonal" size={18} />
+                    </span>
+                    {card.className === "bloc-feature-main" && (
+                        <div className="bloc-feature-blocks" aria-hidden="true">
+                            <span />
+                            <span />
+                            <span />
+                            <span />
+                        </div>
+                    )}
+                </Link>
+            ))}
         </div>
-          
-      
-      
-    </div>
-  );
-  
-}
+    </section>
+);
 
 export default MultiWindowDisplay;

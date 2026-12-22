@@ -1,20 +1,20 @@
 import React from "react";
+import BlocIcon from "./BlocIcon";
 
+const SlideButton = ({ dir, onClick, disabled = false }) => (
+    <button
+        type="button"
+        className={dir === "left" ? "left_button" : "right_button"}
+        onClick={onClick}
+        disabled={disabled}
+        aria-label={dir === "left" ? "Previous products" : "Next products"}
+    >
+        <BlocIcon
+            name="arrow"
+            size={19}
+            style={dir === "left" ? { transform: "rotate(180deg)" } : undefined}
+        />
+    </button>
+);
 
-const SlideButton = ({dir, onClick}) =>{
-    if(dir==="left"){
-        return(
-            <div className="left_button" onClick={onClick}>
-                <span>&lt;</span>
-            </div>
-        )
-    }
-    else if (dir==="right"){
-        return(
-            <div className="right_button" onClick={onClick}>
-                <span>&gt;</span>
-            </div>
-        )
-    }
-}
 export default SlideButton;
