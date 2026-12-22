@@ -5,7 +5,7 @@ import AdminEntityCreator from "../../../components/elements/AdminEntityCreator"
 import {
   createAdminEntity,
   updateAdminEntity,
-} from "../../../service/admin.service";
+} from "../../../api/admin";
 import { buildOrderInitialValues, orderFields } from "../entityInitialValues";
 import {
   AdminEntityCreatorPayload,

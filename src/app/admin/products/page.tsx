@@ -6,7 +6,7 @@ import {
   createAdminEntity,
   deleteAdminEntity,
   updateAdminEntity,
-} from "../../../service/admin.service";
+} from "../../../api/admin";
 import {
   buildProductInitialValues,
   productFields,

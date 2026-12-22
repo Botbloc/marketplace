@@ -1,7 +1,7 @@
 "use client";
 import React, { useState,useRef, useEffect } from "react";
 import DashboardLayout from "../../components/layout/DashboardLayout";
-export default function page() {
+export default function AdminDashboard() {
   const [multi_display, setMulti_display] = useState([
     {id: 0 , label: "Revenue", amount : "£12,430"},
     {id: 1 , label: "Orders", amount : "245"},

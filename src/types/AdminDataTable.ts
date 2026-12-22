@@ -1,6 +1,11 @@
-import { ReactNode } from "react";
+import type { ReactNode } from "react";
 
 export type SortDirection = "asc" | "desc";
+
+export type SortConfig<T> = {
+  key: keyof T;
+  direction: SortDirection;
+};
 
 export type TableColumn<T> = {
   key: keyof T;

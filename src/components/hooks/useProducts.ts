@@ -1,47 +1,12 @@
 "use client";
 
-import { useEffect, useState,useCallback , useRef} from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
+import { fetchProductPage } from "../../api/products";
+import type { ProductFilters, ProductListItem } from "../../types/Product";
 
-type Filters = {
-  category?: string;
-  minPrice?: number;
-  maxPrice?: number;
-  inStock?: boolean;
-  availability?: string;
-  condition?: string;
-  minRating?: number;
-  shipping?: string;
-  brand?: string[];
-  sort?: string;
-};
-
-type Product = {
-  id: string;
-  product_name?: string;
-  name?: string;
-  img?: string;
-  price: number;
-  currency: string;
-  category?: string;
-  stock?: number;
-  preorder?: boolean;
-  condition?: string;
-  rating?: number;
-  shipping?: string[];
-  createdAt?: string;
-};
-
-type ProductsResponse = {
-  products: Product[];
-  nextCursor: string | null;
-  count: number;
-  hasMore: boolean;
-  error?: string;
-  details?: string;
-};
-
-export function useProducts(filters: Filters) {
-  const [products, setProducts] = useState<Product[]>([]);
+/** Loads filtered products and appends cursor pages with a short request cooldown. */
+export function useProducts(filters: ProductFilters) {
+  const [products, setProducts] = useState<ProductListItem[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
@@ -49,33 +14,8 @@ export function useProducts(filters: Filters) {
   const [hasMore, setHasMore] = useState(true);
   const isFetchingRef = useRef(false);
   const cooldownRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  //const [meta, setMeta] = useState<ProductsResponse | null>(null);
 
-  const buildParams = (cursor?: string | null) => {
-    const params = new URLSearchParams();
-
-    if (filters.category) params.set("category", filters.category);
-    if (filters.minPrice !== undefined) params.set("minPrice", String(filters.minPrice));
-    if (filters.maxPrice !== undefined) params.set("maxPrice", String(filters.maxPrice));
-    if (filters.inStock !== undefined) params.set("inStock", String(filters.inStock));
-    if (filters.availability) params.set("availability", filters.availability);
-    if (filters.condition) params.set("condition", filters.condition);
-    if (filters.minRating !== undefined) params.set("minRating", String(filters.minRating));
-    if (filters.shipping) params.set("shipping", filters.shipping);
-    if (filters.sort) params.set("sort", filters.sort);
-    if (filters.brand?.length) {
-      filters.brand.forEach((b) => params.append("brand", b));
-    }
-    if (cursor) params.set("cursor", cursor);
-
-    params.set("limit", "8");
-    const returningParam = params.toString();
-    console.log("returningParam: ", returningParam);
-    return returningParam;
-  }
-
-  const fetchInitialProducts = useCallback(async () => {
-    const controller = new AbortController();
+  const fetchInitialProducts = useCallback(async (signal: AbortSignal) => {
     try {
         setInitialLoading(true);
         setError("");
@@ -83,19 +23,7 @@ export function useProducts(filters: Filters) {
         setNextCursor(null);
         setHasMore(true);
 
-        const res = await fetch(
-          `${process.env.NEXT_PUBLIC_URL}/api/products?${buildParams()}`,
-          {
-            method: "GET",
-            credentials: "include",
-            signal: controller.signal,
-          }
-        );
-        const data: ProductsResponse = await res.json();
-
-        if (!res.ok) {
-          throw new Error(`Failed to fetch products: ${data?.error ?? ""}`);
-        }
+        const data = await fetchProductPage(filters, null, signal);
 
         setProducts(data.products ?? []);
         setNextCursor(data.nextCursor ?? null);
@@ -108,11 +36,10 @@ export function useProducts(filters: Filters) {
         setNextCursor(null);
         setHasMore(false);
       } finally {
-        setInitialLoading(false);
+        if (!signal.aborted) setInitialLoading(false);
       }
 
-      return () => controller.abort();
-  },[filters])
+  }, [filters]);
 
   const loadMore = useCallback(async () => {
     if (!nextCursor || !hasMore) return;
@@ -124,19 +51,7 @@ export function useProducts(filters: Filters) {
       setLoadingMore(true);
       setError("");
 
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_URL}/api/products?${buildParams(nextCursor)}`,
-        {
-          method: "GET",
-          credentials: "include",
-        }
-      );
-
-      const data: ProductsResponse = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data?.error || "Failed to fetch more products");
-      }
+      const data = await fetchProductPage(filters, nextCursor);
 
       setProducts((prev) => [...prev, ...(data.products ?? [])]);
       setNextCursor(data.nextCursor ?? null);
@@ -145,7 +60,6 @@ export function useProducts(filters: Filters) {
       cooldownRef.current = setTimeout(() => {
         cooldownRef.current = null;
       }, 500);
-      isFetchingRef.current = false;
 
     } catch (err: any) {
       console.error(err);
@@ -154,13 +68,16 @@ export function useProducts(filters: Filters) {
         cooldownRef.current = null;
       }, 1500);
     } finally {
+      isFetchingRef.current = false;
       setLoadingMore(false);
     }
-  }, [nextCursor, hasMore, loadingMore, filters]);
+  }, [nextCursor, hasMore, filters]);
 
   useEffect(() => {
-    fetchInitialProducts();
+    const controller = new AbortController();
+    fetchInitialProducts(controller.signal);
     return () => {
+      controller.abort();
       if (cooldownRef.current) {
         clearTimeout(cooldownRef.current);
       }

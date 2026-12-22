@@ -1,52 +1,44 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
+  ChangeEvent,
+  FormEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+
+import InputField from "./InputField";
+import { uploadImageAndGetUrl } from "../../api/storage";
+
+import type {
   AdminEntityCreatorProps,
   AdminEntityFieldConfig,
   AdminEntityFieldValue,
 } from "../../types/Index";
 
-const buildInitialValues = (
-  fields: AdminEntityFieldConfig[],
-  initialValues?: Record<string, AdminEntityFieldValue>
-) =>
-  fields.reduce<Record<string, AdminEntityFieldValue>>((accumulator, field) => {
-    if (initialValues && initialValues[field.name] !== undefined) {
-      accumulator[field.name] = initialValues[field.name];
-      return accumulator;
-    }
+import {
+  generateDocumentId,
+  initiateFormValues,
+  normalizeValue,
+} from "../../utils/inputFormUtils/InputHelper";
+import {
+  addImageListItem,
+  getImageListValue,
+  normalizeImageListValue,
+  removeImageListItem,
+  updateImageListItem,
+} from "../../utils/inputFormUtils/ImageHelper";
 
-    if (field.defaultValue !== undefined) {
-      accumulator[field.name] = field.defaultValue;
-      return accumulator;
-    }
 
-    if (field.type === "image-list") {
-      accumulator[field.name] = [""];
-      return accumulator;
-    }
-
-    accumulator[field.name] = field.type === "checkbox" ? false : "";
-    return accumulator;
-  }, {});
-
-const generateDocumentId = () => {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return crypto.randomUUID().replace(/-/g, "").slice(0, 20);
-  }
-
-  return Math.random().toString(36).slice(2, 22);
-};
-
+/** Edits configured entity fields, uploads images, and delegates saving to its parent. */
 export default function AdminEntityCreator({
   buttonLabel,
   title,
   parentPath,
   fields,
   documentIdLabel = "Document ID",
-  cancelLabel = "Cancel",
-  saveLabel = "Save",
   onSave,
   open,
   onOpenChange,
@@ -58,8 +50,9 @@ export default function AdminEntityCreator({
   showAutoId = true,
   syncFieldWithDocumentId,
 }: AdminEntityCreatorProps) {
+
   const defaultValues = useMemo(
-    () => buildInitialValues(fields, initialValues),
+    () => initiateFormValues(fields, initialValues),
     [fields, initialValues]
   );
   const isControlled = open !== undefined;
@@ -69,8 +62,12 @@ export default function AdminEntityCreator({
   const [formValues, setFormValues] =
     useState<Record<string, AdminEntityFieldValue>>(defaultValues);
   const [isSaving, setIsSaving] = useState(false);
+  const [uploadingFields, setUploadingFields] = useState<Record<string, boolean>>(
+    {}
+  );
   const [submitError, setSubmitError] = useState("");
   const isOpen = isControlled ? open : internalOpen;
+  const isUploading = Object.values(uploadingFields).some(Boolean);
 
   const setOpenState = useCallback(
     (nextOpen: boolean) => {
@@ -114,12 +111,14 @@ export default function AdminEntityCreator({
     setDocumentId(initialDocumentId ?? "");
     setFormValues(defaultValues);
     setIsSaving(false);
+    setUploadingFields({});
     setSubmitError("");
   };
 
   const openOverlay = () => {
     setDocumentId(initialDocumentId ?? "");
     setFormValues(defaultValues);
+    setUploadingFields({});
     setSubmitError("");
     setOpenState(true);
   };
@@ -142,63 +141,250 @@ export default function AdminEntityCreator({
     }));
   };
 
-  const updateImageItem = (
+  const updateImageItem = (fieldName: string, index: number, value: string) =>
+    updateFieldValue(
+      fieldName,
+      updateImageListItem(formValues[fieldName], index, value)
+    );
+
+  const addImageItem = (fieldName: string) =>
+    updateFieldValue(fieldName, addImageListItem(formValues[fieldName]));
+
+  const removeImageItem = (fieldName: string, index: number) =>
+    updateFieldValue(
+      fieldName,
+      removeImageListItem(formValues[fieldName], index)
+    );
+
+  const ensureDocumentId = useCallback(() => {
+    const trimmedDocumentId = documentId.trim();
+
+    if (trimmedDocumentId) {
+      return trimmedDocumentId;
+    }
+
+    const generatedDocumentId = generateDocumentId();
+    setDocumentId(generatedDocumentId);
+
+    if (!isEditing && syncFieldWithDocumentId) {
+      setFormValues((currentValues) => ({
+        ...currentValues,
+        [syncFieldWithDocumentId]: generatedDocumentId,
+      }));
+    }
+
+    return generatedDocumentId;
+  }, [documentId, isEditing, syncFieldWithDocumentId]);
+
+  const setFieldUploading = (fieldName: string, isFieldUploading: boolean) => {
+    setUploadingFields((currentState) => ({
+      ...currentState,
+      [fieldName]: isFieldUploading,
+    }));
+  };
+
+  const getFieldId = (fieldName: string) => `field-${fieldName}`;
+
+  const isFieldSyncedToDocumentId = (fieldName: string) =>
+    shouldForceDocumentIdSync && syncFieldWithDocumentId === fieldName;
+
+  const renderTextInput = (
+    fieldName: string,
+    value: string | number,
+    options?: {
+      id?: string;
+      type?: "text" | "email" | "number";
+      placeholder?: string;
+      required?: boolean;
+      disabled?: boolean;
+      onChange?: (value: string) => void;
+      wrapperClassName?: string;
+      className?: string;
+    }
+  ) => (
+    <InputField
+      id={options?.id ?? getFieldId(fieldName)}
+      name={fieldName}
+      type={options?.type ?? "text"}
+      value={String(value)}
+      onChange={(event) =>
+        options?.onChange
+          ? options.onChange(event.target.value)
+          : updateFieldValue(fieldName, event.target.value)
+      }
+      placeholder={options?.placeholder}
+      required={options?.required}
+      disabled={options?.disabled}
+      wrapperClassName={options?.wrapperClassName}
+      className={options?.className}
+    />
+  );
+
+  const uploadImageFile = async (
     fieldName: string,
     index: number,
-    value: string
+    event: ChangeEvent<HTMLInputElement>
   ) => {
-    const currentValue = formValues[fieldName];
-    const nextImages = Array.isArray(currentValue) ? [...currentValue] : [""];
-    nextImages[index] = value;
-    updateFieldValue(fieldName, nextImages);
-  };
+    const file = event.target.files?.[0];
 
-  const addImageItem = (fieldName: string) => {
-    const currentValue = formValues[fieldName];
-    const nextImages = Array.isArray(currentValue) ? [...currentValue, ""] : [""];
-    updateFieldValue(fieldName, nextImages);
-  };
-
-  const removeImageItem = (fieldName: string, index: number) => {
-    const currentValue = formValues[fieldName];
-    const nextImages = Array.isArray(currentValue)
-      ? currentValue.filter((_, imageIndex) => imageIndex !== index)
-      : [];
-
-    updateFieldValue(fieldName, nextImages.length > 0 ? nextImages : [""]);
-  };
-
-  const getImageListValue = (fieldName: string): string[] => {
-    const currentValue = formValues[fieldName];
-    return Array.isArray(currentValue) ? currentValue : [""];
-  };
-
-  const normalizeValue = (
-    field: AdminEntityFieldConfig,
-    value: AdminEntityFieldValue
-  ): AdminEntityFieldValue => {
-    if (field.type === "number") {
-      if (typeof value === "number") {
-        return value;
-      }
-
-      const nextValue = Number(String(value).trim());
-      return Number.isNaN(nextValue) ? 0 : nextValue;
+    if (!file) {
+      return;
     }
 
-    if (field.type === "image-list") {
-      return Array.isArray(value)
-        ? value.map((image) => image.trim()).filter(Boolean)
-        : [];
+    const entityId = ensureDocumentId();
+    try {
+      setSubmitError("");
+      setFieldUploading(fieldName, true);
+      const downloadUrl = await uploadImageAndGetUrl({
+        parentPath,
+        entityId,
+        fieldName,
+        file,
+      });
+      updateImageItem(fieldName, index, downloadUrl);
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error ? error.message : "Failed to upload image"
+      );
+    } finally {
+      setFieldUploading(fieldName, false);
+      event.target.value = "";
     }
-
-    return value;
   };
 
   const shouldForceDocumentIdSync = !isEditing && Boolean(syncFieldWithDocumentId);
 
+  const renderImageListField = (field: AdminEntityFieldConfig) => {
+    const imageValues = getImageListValue(formValues[field.name]);
+    const isFieldUploading = Boolean(uploadingFields[field.name]);
+
+    return (
+      <div className="admin-entity-image-list">
+        {imageValues.map((imageValue, index) => (
+          <div
+            key={`${field.name}-${index}`}
+            className="admin-entity-image-item"
+          >
+            <div className="admin-entity-image-row">
+              {renderTextInput(field.name, imageValue, {
+                id: `${getFieldId(field.name)}-${index}`,
+                placeholder: field.placeholder,
+                required: field.required && index === 0,
+                disabled: isSaving || isUploading,
+                onChange: (value) => updateImageItem(field.name, index, value),
+              })}
+              <button
+                type="button"
+                className="admin-entity-remove-image"
+                onClick={() => removeImageItem(field.name, index)}
+                disabled={imageValues.length === 1 || isUploading}
+              >
+                Remove
+              </button>
+            </div>
+
+            <InputField
+              id={`upload-${field.name}-${index}`}
+              type="file"
+              accept="image/*"
+              onChange={(event) => uploadImageFile(field.name, index, event)}
+              disabled={isSaving || isUploading}
+            />
+
+            {isFieldUploading ? (
+              <p className="admin-entity-helper">Uploading image...</p>
+            ) : null}
+
+            {imageValue ? (
+              <div className="admin-entity-image-preview">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={imageValue} alt={`Preview ${index + 1}`} />
+              </div>
+            ) : null}
+          </div>
+        ))}
+
+        <button
+          type="button"
+          className="admin-entity-add-image"
+          onClick={() => addImageItem(field.name)}
+          disabled={isSaving || isUploading}
+        >
+          + {field.addItemLabel ?? `Add ${field.label}`}
+        </button>
+      </div>
+    );
+  };
+
+  const renderFieldControl = (field: AdminEntityFieldConfig) => {
+    if (field.type === "textarea") {
+      return (
+        <textarea
+          id={getFieldId(field.name)}
+          value={String(formValues[field.name] ?? "")}
+          onChange={(event) => updateFieldValue(field.name, event.target.value)}
+          placeholder={field.placeholder}
+          required={field.required}
+          rows={field.rows ?? 4}
+          disabled={isFieldSyncedToDocumentId(field.name)}
+        />
+      );
+    }
+
+    if (field.type === "image-list") {
+      return renderImageListField(field);
+    }
+
+    if (field.type === "select") {
+      return (
+        <select
+          id={getFieldId(field.name)}
+          value={String(formValues[field.name] ?? "")}
+          onChange={(event) => updateFieldValue(field.name, event.target.value)}
+          required={field.required}
+          disabled={isFieldSyncedToDocumentId(field.name)}
+        >
+          <option value="">Select an option</option>
+          {field.options?.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      );
+    }
+
+    if (field.type === "checkbox") {
+      return (
+        <label className="admin-entity-checkbox">
+          <input
+            id={getFieldId(field.name)}
+            type="checkbox"
+            checked={Boolean(formValues[field.name])}
+            onChange={(event) =>
+              updateFieldValue(field.name, event.target.checked)
+            }
+          />
+          <span>{field.placeholder ?? field.label}</span>
+        </label>
+      );
+    }
+
+    return renderTextInput(field.name, String(formValues[field.name] ?? ""), {
+      type: field.type,
+      placeholder: field.placeholder,
+      required: field.required,
+      disabled: isFieldSyncedToDocumentId(field.name),
+    });
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+
+    if (isUploading) {
+      setSubmitError("Please wait for image uploads to finish before saving.");
+      return;
+    }
 
     const normalizedValues = fields.reduce<Record<string, AdminEntityFieldValue>>(
       (accumulator, field) => {
@@ -276,18 +462,15 @@ export default function AdminEntityCreator({
               <div className="admin-entity-document-row">
                 <label>
                   <span>{documentIdLabel}</span>
-                  <input
-                    type="text"
-                    value={documentId}
-                    onChange={(event) => updateDocumentId(event.target.value)}
-                    placeholder={
-                      isEditing
-                        ? "Document ID cannot be changed"
-                        : "Leave blank to use an auto-generated ID"
-                    }
-                    disabled={isEditing}
-                    required={shouldForceDocumentIdSync}
-                  />
+                  {renderTextInput("documentId", documentId, {
+                    id: "document-id",
+                    onChange: updateDocumentId,
+                    placeholder: isEditing
+                      ? "Document ID cannot be changed"
+                      : "Leave blank to use an auto-generated ID",
+                    disabled: isEditing,
+                    required: shouldForceDocumentIdSync,
+                  })}
                 </label>
                 {showAutoId ? (
                   <button
@@ -304,122 +487,11 @@ export default function AdminEntityCreator({
                 {fields.map((field) => (
                   <div key={field.name} className="admin-entity-field-card">
                     <div className="admin-entity-field-meta">
-                      <label htmlFor={`field-${field.name}`}>{field.label}</label>
+                      <label htmlFor={getFieldId(field.name)}>{field.label}</label>
                       <span>{field.type}</span>
                     </div>
 
-                    {field.type === "textarea" ? (
-                      <textarea
-                        id={`field-${field.name}`}
-                        value={String(formValues[field.name] ?? "")}
-                        onChange={(event) =>
-                          updateFieldValue(field.name, event.target.value)
-                        }
-                        placeholder={field.placeholder}
-                        required={field.required}
-                        rows={field.rows ?? 4}
-                        disabled={
-                          shouldForceDocumentIdSync &&
-                          syncFieldWithDocumentId === field.name
-                        }
-                      />
-                    ) : field.type === "image-list" ? (
-                      <div className="admin-entity-image-list">
-                        {getImageListValue(field.name).map((imageValue, index) => (
-                          <div
-                            key={`${field.name}-${index}`}
-                            className="admin-entity-image-item"
-                          >
-                            <div className="admin-entity-image-row">
-                              <input
-                                id={`field-${field.name}-${index}`}
-                                type="text"
-                                value={imageValue}
-                                onChange={(event) =>
-                                  updateImageItem(
-                                    field.name,
-                                    index,
-                                    event.target.value
-                                  )
-                                }
-                                placeholder={field.placeholder}
-                                required={field.required && index === 0}
-                              />
-                              <button
-                                type="button"
-                                className="admin-entity-remove-image"
-                                onClick={() => removeImageItem(field.name, index)}
-                                disabled={getImageListValue(field.name).length === 1}
-                              >
-                                Remove
-                              </button>
-                            </div>
-
-                            {imageValue ? (
-                              <div className="admin-entity-image-preview">
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={imageValue} alt={`Preview ${index + 1}`} />
-                              </div>
-                            ) : null}
-                          </div>
-                        ))}
-
-                        <button
-                          type="button"
-                          className="admin-entity-add-image"
-                          onClick={() => addImageItem(field.name)}
-                        >
-                          + {field.addItemLabel ?? `Add ${field.label}`}
-                        </button>
-                      </div>
-                    ) : field.type === "select" ? (
-                      <select
-                        id={`field-${field.name}`}
-                        value={String(formValues[field.name] ?? "")}
-                        onChange={(event) =>
-                          updateFieldValue(field.name, event.target.value)
-                        }
-                        required={field.required}
-                        disabled={
-                          shouldForceDocumentIdSync &&
-                          syncFieldWithDocumentId === field.name
-                        }
-                      >
-                        <option value="">Select an option</option>
-                        {field.options?.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
-                    ) : field.type === "checkbox" ? (
-                      <label className="admin-entity-checkbox">
-                        <input
-                          id={`field-${field.name}`}
-                          type="checkbox"
-                          checked={Boolean(formValues[field.name])}
-                          onChange={(event) =>
-                            updateFieldValue(field.name, event.target.checked)
-                          }
-                        />
-                        <span>{field.placeholder ?? field.label}</span>
-                      </label>
-                    ) : (
-                      <input
-                        id={`field-${field.name}`}
-                        type={field.type}
-                        value={String(formValues[field.name] ?? "")}
-                        onChange={(event) =>
-                          updateFieldValue(field.name, event.target.value)
-                        }
-                        placeholder={field.placeholder}
-                        required={field.required}
-                        disabled={
-                          shouldForceDocumentIdSync &&
-                          syncFieldWithDocumentId === field.name
-                        }
-                      />
-                    )}
+                    {renderFieldControl(field)}
 
                     {field.helperText ? (
                       <p className="admin-entity-helper">{field.helperText}</p>
@@ -434,10 +506,10 @@ export default function AdminEntityCreator({
 
               <div className="admin-entity-actions">
                 <button type="button" onClick={closeOverlay}>
-                  {cancelLabel}
+                  {"Cancel"}
                 </button>
-                <button type="submit" disabled={isSaving}>
-                  {isSaving ? "Saving..." : saveLabel}
+                <button type="submit" disabled={isSaving || isUploading}>
+                  {isSaving ? "Saving..." : isUploading ? "Uploading..." : "Save"}
                 </button>
               </div>
             </form>

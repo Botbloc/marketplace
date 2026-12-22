@@ -3,7 +3,6 @@ import React from 'react';
 import {useState, useContext} from 'react';
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { createUserWithEmailAndPassword } from "firebase/auth";
-import { fetchWithTokenAuth } from '../../lib/api';
 import {auth} from "../../lib/firebase";
 import AuthContext from "../../global_quantity/AuthContext";
 import ConfirmationButton from '../../components/elements/ConfirmationButton';

@@ -1,18 +1,9 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { addUserCartItem, fetchUserCart, mergeUserCart, removeUserCartItems } from "../../api/cart";
+import type { CartItem, PendingCartMerge, UseCartProps } from "../../types/Cart";
 
-type CartItem = {
-    id: string | number;
-    quantity: number | string;
-    currency?: string;
-    price?: number | string;
-    product_name?: string;
-};
-
-type UseCartProps = {
-    local_cart?: CartItem[];
-};
-
+/** Manages the cloud cart and persists merge IDs so retries remain idempotent. */
 export const useCart = ({local_cart = [] }: UseCartProps = {}) => {
     const [cloud_cart, setCloudCart] = useState<CartItem[]>([]);
     const [error, setError] = useState("");
@@ -20,16 +11,7 @@ export const useCart = ({local_cart = [] }: UseCartProps = {}) => {
     const fetchCart = useCallback(async () => {
         try {
             setError("");
-            const res = await fetch(`${process.env.NEXT_PUBLIC_URL}/api/user/getCart`, {
-                method: "GET",
-                credentials: "include",
-            });
-
-            const data = await res.json().catch(() => ({}));
-
-            if (!res.ok) {
-                throw new Error(data?.error || "Failed to fetch cart");
-            }
+            const data = await fetchUserCart();
 
             setCloudCart(data.cart ?? []);
         } catch (err) {
@@ -41,7 +23,7 @@ export const useCart = ({local_cart = [] }: UseCartProps = {}) => {
     const mergeCart = useCallback( async (local_cart : CartItem[] ): Promise<CartItem[]> => {
         const existing = localStorage.getItem("pendingCartMerge");
 
-        const pendingMerge = existing
+        const pendingMerge: PendingCartMerge = existing
             ? JSON.parse(existing)
             : {
                 mergeRequestId: crypto.randomUUID(),
@@ -52,24 +34,10 @@ export const useCart = ({local_cart = [] }: UseCartProps = {}) => {
         localStorage.setItem("pendingCartMerge", JSON.stringify(pendingMerge));
 
         try {
-            const response = await fetch(`${process.env.NEXT_PUBLIC_URL}/api/user/mergeCart`, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-            },
-            credentials: "include",
-            body: JSON.stringify({
+            const result = await mergeUserCart({
                 mergeRequestId: pendingMerge.mergeRequestId,
                 items: pendingMerge.items,
-            }),
             });
-
-            if (!response.ok) {
-            throw new Error("Cart merge failed");
-            }
-
-            const result = await response.json();
-            console.log(result);
 
             localStorage.removeItem("pendingCartMerge");
             localStorage.removeItem("cart");
@@ -95,23 +63,7 @@ export const useCart = ({local_cart = [] }: UseCartProps = {}) => {
                 if (quantity <= 0) {
                     throw new Error("Quantity must be greater than 0");
                 }
-                const res = await fetch(`${process.env.NEXT_PUBLIC_URL}/api/user/addCart`, {
-                    method: "POST",
-                    credentials: "include",
-                    headers: {
-                        "Content-Type": "application/json",
-                    },
-                    body: JSON.stringify({ 
-                        id : productId, 
-                        quantity : quantity 
-                    }),
-                });
-
-                const data = await res.json().catch(() => ({}));
-
-                if (!res.ok) {
-                    throw new Error(data?.error || "Failed to update cart");
-                }
+                const data = await addUserCartItem(productId, quantity);
 
                 return data?.cart?.items || [];
             } catch (err) {
@@ -134,20 +86,7 @@ export const useCart = ({local_cart = [] }: UseCartProps = {}) => {
                 throw new Error("At least one product ID is required");
             }
 
-            const res = await fetch(`${process.env.NEXT_PUBLIC_URL}/api/user/removeCart`, {
-                method: "DELETE",
-                credentials: "include",
-                headers: {
-                "Content-Type": "application/json",
-                },
-                body: JSON.stringify({ ids: ids }),
-            });
-
-            const data = await res.json().catch(() => ({}));
-
-            if (!res.ok) {
-                throw new Error(data?.error || "Failed to remove cart item(s)");
-            }
+            const data = await removeUserCartItems(ids);
 
             return data?.cart?.items || [];
             } catch (err) {

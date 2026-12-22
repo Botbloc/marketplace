@@ -2,6 +2,14 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
+Code organisation:
+
+- `src/api/`: backend calls grouped by domain; `client.ts` owns URLs, JSON, errors, and authentication headers/cookies. Storage uploads live in `storage.ts`.
+- `src/types/`: shared domain, API response, and component prop types; `Index.ts` re-exports types only.
+- Hooks and contexts manage state and request lifecycles; components delegate requests to `src/api/`. Firebase identity listeners remain in the auth context.
+
+Validate changes with `npx tsc --noEmit --incremental false` and `npm run test:api`.
+
 First, run the development server:
 
 ```bash

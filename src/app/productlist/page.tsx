@@ -143,11 +143,11 @@ const Productlist = () => {
                         <ul className="product_grid" >
                             
                             {products.map((item)=>(
-                                <li className="product_in_grid"
+                                <li key={item.id} className="product_in_grid"
                                     onClick={()=> router.push(href + item.id)}
                                     >
                                     <div className="image_module">
-                                        <img src={placeholder.src}/>
+                                        <img src={placeholder.src} alt=""/>
                                     </div>
                                     <div className="product_detail_module">
                                         <span className="text-sm" >{item.product_name}</span>

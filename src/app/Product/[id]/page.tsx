@@ -1,5 +1,6 @@
 
 import React from "react";
+import type { ProductPageProps } from "../../../types/Product";
 //import {useContext} from "react";
 import Button from "../../../components/elements/Button"
 import Product from "../../../components/sections/Product"
@@ -19,14 +20,8 @@ export async function generateStaticParams() {
   return products.map(id => ({ id }));
 }*/
 
-type Props = {
-  params: {
-    id: string;
-  };
-};
-
-const Product_id = ({ params }: Props) => {
-  const id = params.id;
+const Product_id = async ({ params }: ProductPageProps) => {
+  const { id } = await params;
 
   return (
     <>

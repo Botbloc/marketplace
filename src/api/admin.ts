@@ -1,13 +1,14 @@
-import { fetchWithSessionAuth } from "../lib/api";
-import { AdminEntityCreatorPayload } from "../types/Index";
+import { fetchWithSessionAuth } from "./client";
+import type { AdminEntityCreatorPayload } from "../types/AdminEntityCreator";
+import type { AdminListResponse, AdminWriteMethod, AdminWriteResponse } from "../types/Api";
 
-type AdminWriteMethod = "POST" | "PATCH";
-
-type AdminWriteResponse = {
-  success?: boolean;
-  message?: string;
-  data?: unknown;
-  [key: string]: unknown;
+/** Normalise supported list envelopes before data reaches table components. */
+export const fetchAdminEntities = async <T>(endpoint: string, signal?: AbortSignal): Promise<T[]> => {
+  const result = await fetchWithSessionAuth<AdminListResponse<T>>(endpoint, { signal });
+  const rows = Array.isArray(result)
+    ? result
+    : result?.data || result?.items || result?.users || [];
+  return Array.isArray(rows) ? rows : [];
 };
 
 const buildAdminRequestBody = (
@@ -26,10 +27,8 @@ const writeAdminEntity = async (
   payload: AdminEntityCreatorPayload,
   mode: "create" | "update"
 ) => {
-  const requestUrl = `${process.env.NEXT_PUBLIC_URL ?? ""}${endpoint}`;
-
   return fetchWithSessionAuth<AdminWriteResponse>(
-    requestUrl,
+    endpoint,
     { method },
     buildAdminRequestBody(payload, mode)
   );
@@ -46,9 +45,7 @@ export const updateAdminEntity = async (
 ) => writeAdminEntity(endpoint, "PATCH", payload, "update");
 
 export const deleteAdminEntity = async (endpoint: string) => {
-  const requestUrl = `${process.env.NEXT_PUBLIC_URL ?? ""}${endpoint}`;
-
-  return fetchWithSessionAuth<AdminWriteResponse>(requestUrl, {
+  return fetchWithSessionAuth<AdminWriteResponse>(endpoint, {
     method: "DELETE",
   });
 };

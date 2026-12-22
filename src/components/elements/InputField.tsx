@@ -1,26 +1,18 @@
 
-type InputFieldProps = {
-  onChange?:  React.ChangeEventHandler<HTMLInputElement>;
-  type?: "text" | "password" | "email" | "number";
-  value?: string;
-  className ?: string;
-  placeholder ?: string;
-  name ?: string;
+import type { InputFieldProps } from "../../types/Components";
+
+/** Applies the shared input wrapper while forwarding native input attributes. */
+const InputField = ({
+  wrapperClassName = "InputField",
+  className,
+  type = "text",
+  ...props
+}: InputFieldProps) => {
+  return (
+    <div className={wrapperClassName}>
+      <input type={type} className={className} {...props} />
+    </div>
+  );
 };
 
-const InputField = ({onChange ,type, value , className, placeholder, name } : InputFieldProps) => {
-    return (
-        <div className="InputField">
-            <input 
-                type={type} 
-                onChange={onChange} 
-                className={className} 
-                placeholder={placeholder} 
-                value={value}
-                name={name}
-                >      
-                </input>
-        </div>
-    )
-}
 export default InputField;

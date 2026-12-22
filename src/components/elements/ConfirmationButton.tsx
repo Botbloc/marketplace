@@ -1,14 +1,7 @@
 
-type ConfirmationButtonProps = {
-  fnc?: (e: React.MouseEvent<HTMLButtonElement>) => void;
-  type?: "submit" | "button" | "reset";
-  text?: string;
-  className ?: string;
-  name ?: string;
-  disabled ?: boolean;
-  color?: "primary" | "danger" | "success" | "neutral";
-};
+import type { ConfirmationButtonProps } from "../../types/Components";
 
+/** Applies the shared confirmation button style and optional colour variant. */
 const ConfirmationButton = ({fnc ,type, text , className, name, disabled, color } : ConfirmationButtonProps) => {
     const colorClass = {
         primary: "btn-primary",

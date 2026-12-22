@@ -1,12 +1,13 @@
 "use client";
 
 import { ChangeEvent, useEffect, useState } from "react";
-import { fetchWithSessionAuth } from "../../lib/api";
-import {
+import { fetchAdminEntities } from "../../api/admin";
+import type {
   AdminDataTableProps,
-  SortDirection,
+  SortConfig,
 } from "../../types/Index";
 
+/** Displays admin records with local sorting, pagination, and edit/delete actions. */
 export default function AdminDataTable<T extends Record<string, unknown>>({
   title,
   endpoint,
@@ -24,25 +25,15 @@ export default function AdminDataTable<T extends Record<string, unknown>>({
   const [error, setError] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(defaultPageSize);
-  const [sortConfig, setSortConfig] = useState<{
-    key: keyof T;
-    direction: SortDirection;
-  } | null>(null);
+  const [sortConfig, setSortConfig] = useState<SortConfig<T> | null>(null);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
         setLoading(true);
         setError("");
-        const requestUrl = `${process.env.NEXT_PUBLIC_URL ?? ""}${endpoint}`;
-        const result: any = await fetchWithSessionAuth(requestUrl, {
-          method: "GET",
-        });
-        const nextData = Array.isArray(result)
-          ? result
-          : result?.data || result?.items || result?.users || [];
-        console.log("Fetched data:", result);
-        setData(Array.isArray(nextData) ? nextData : []);
+        const rows = await fetchAdminEntities<T>(endpoint);
+        setData(rows);
         setCurrentPage(1);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Something went wrong");

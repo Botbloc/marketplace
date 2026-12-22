@@ -1,22 +1,17 @@
 "use client";
 import React from 'react';
 import {useState,useContext, useEffect} from "react";
-import { useSearchParams, useRouter, usePathname } from "next/navigation";
-import InputField from '../../components/elements/InputField';
+import { useRouter } from "next/navigation";
 import ConfirmationButton from '../../components/elements/ConfirmationButton';
 import AuthContext from '../../global_quantity/AuthContext';
 import { auth } from "../../lib/firebase";
-import { fetchWithTokenAuth } from '../../lib/api';
+import { verifyUserEmail } from '../../api/auth';
 
-const email_verfication = () => {
-    const [code, setCode] = useState<string>("");
+/** Refreshes the backend session once Firebase confirms email verification. */
+const EmailVerification = () => {
     const router = useRouter();
     const [message, setMessage] = useState("");
     const [submitting, setSubmitting] = useState(false);
-
-    if (!AuthContext) {
-        return <div>Auth context unavailable.</div>;
-    }
 
     const {refreshUser, resendVerification, login_auth, firebaseUser, refresh_auth} = useContext(AuthContext);
 
@@ -35,7 +30,6 @@ const email_verfication = () => {
 
     useEffect(() => {
         if (!firebaseUser) return;
-        console.log("firebaseUser: ", firebaseUser);
 
         const interval = setInterval(async () => {
             try {
@@ -44,11 +38,7 @@ const email_verfication = () => {
             if (auth.currentUser?.emailVerified) {
                 clearInterval(interval);
                 const idToken = await auth.currentUser.getIdToken(true);
-                const sth = await fetchWithTokenAuth(
-                    `${process.env.NEXT_PUBLIC_URL}/api/auth/verification`,
-                    { method: "PATCH" }
-                    );
-                console.log(sth);
+                await verifyUserEmail();
                 await login_auth(idToken);
                 await refresh_auth();
                 router.push("/");
@@ -59,7 +49,7 @@ const email_verfication = () => {
         }, 3000);
 
     return () => clearInterval(interval);
-    }, [firebaseUser, login_auth, router]);
+    }, [firebaseUser, login_auth, refresh_auth, router]);
 
     const handleVerified = async () => {
         try {
@@ -109,4 +99,4 @@ const email_verfication = () => {
     )
 }
 
-export default email_verfication;
+export default EmailVerification;

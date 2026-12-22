@@ -1,14 +1,9 @@
-// components/layout/SidebarLayer.jsx
 "use client";
 import React from "react";
 import { useSidebar } from "../../global_quantity/SidebarContext";
+import type { SidebarLayerProps } from "../../types/Components";
 
-type SidebarLayerProps = {
-  children: React.ReactNode;
-  header: string;
-  
-};
-
+/** Displays sidebar content and closes the panel when its backdrop is clicked. */
 const SidebarLayer = ({children, header} : SidebarLayerProps) => {
   const { isOpen, closeSidebar, sidebarContent } = useSidebar();
 

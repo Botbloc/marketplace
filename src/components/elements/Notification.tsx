@@ -1,14 +1,8 @@
-// components/Notification.jsx
 "use client";
 import { useEffect } from "react";
+import type { NotificationProps } from "../../types/Components";
 
-type NotificationProps = {
-    message : string;
-    visible ?: boolean;
-    onClose ?: () => void;
-    duration ?: number;
-}
-
+/** Shows a toast and requests dismissal after the configured duration. */
 export default function Notification({ 
   message, 
   visible, 

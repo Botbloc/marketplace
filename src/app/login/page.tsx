@@ -1,10 +1,10 @@
 "use client";
 import React from 'react';
+import Link from 'next/link';
 import {useState, useContext} from 'react';
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import LoginForm from '../../components/sections/LoginForm';
 import { signInWithEmailAndPassword } from "firebase/auth";
-import { fetchWithTokenAuth } from '../../lib/api';
 import {auth} from "../../lib/firebase";
 import ConfirmationButton from '../../components/elements/ConfirmationButton';
 import { text } from 'stream/consumers';
@@ -77,7 +77,7 @@ export default function Login() {
           name="password" 
           onChange={(e) => setPw(e.target.value)}
       />
-      <a href="/">Forget password?</a>
+      <Link href="/">Forget password?</Link>
       <ConfirmationButton
           fnc={() => Login_fn(email, pw)}
           type="submit"
@@ -154,7 +154,7 @@ export default function Login() {
           <div className='captions'>Apple</div>
         </div>
       </div>
-      <h5>Haven't have an account?</h5>
+      <h5>Haven&apos;t have an account?</h5>
       <ConfirmationButton
           fnc={(e)=>{router.push("/register")}}
           text="Tap to join us!"

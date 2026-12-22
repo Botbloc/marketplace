@@ -1,58 +1,18 @@
 "use client";
 import React, {createContext, useState, useEffect} from "react";
-import placeholder from "../assets/images/placeholder.jpg" ;
 import { auth } from "../lib/firebase";
-import { fetchWithTokenAuth } from '../lib/api';
+import { createUserProfile, fetchSession, loginSession, logoutSession } from "../api/auth";
+import type { AuthContextType, AuthState, UserData } from "../types/Auth";
 import {
   User,
-  onAuthStateChanged,
   sendEmailVerification,
-  signInWithEmailAndPassword,
-  signOut,
   createUserWithEmailAndPassword,
   onIdTokenChanged,
 } from "firebase/auth";
 
-type NewUserResponse = {
-    accountType?: string;
-    message?: string;
-  };
-
-type AuthState = {
-  isLoggedIn: boolean;
-  sessionLoading: boolean;
-  account_type: string;
-};
-
-type UserData = {
-  id: string;
-  username?: string;
-  name: string;
-  profile_picture: string;
-  email: string;
-};
-
-type AuthContextType = {
-  auth_in_context: AuthState;
-  userData: UserData | null;
-  firebaseLoading: boolean;
-  signup: (email: string, password: string, extraData?: any) => Promise<NewUserResponse>;
-  login_auth: (firebaseIdToken: string) => Promise<AuthState>;
-  logout_auth: () => Promise<void>;
-  set_user_detail: (userId: string, data: any, type: "user" | "admin") => void;
-  refresh_auth: () => Promise<void>;
-  searchQuery: string;
-  setSearchQuery: React.Dispatch<React.SetStateAction<string>>;
-  refreshUser: () => Promise<boolean>;
-  resendVerification: () => Promise<void>;
-  firebaseUser : User | null;
-  verificationWithCreatedUser : (user : User) => Promise<void>;
-  appReady : Boolean;
-};
-
-// context storing the Authentication details that can be used later on
 const AuthContext = createContext<AuthContextType | null>(null);
 
+/** Keeps Firebase identity and the backend cookie session available to the app. */
 export const AuthProvider = ({ children }: { children: React.ReactNode })  => {
     const [auth_in_context, setAuth] = useState<AuthState>({
         isLoggedIn: false,
@@ -68,26 +28,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode })  => {
 
     const refresh_auth = async () => {
         try {
-        const res = await fetch(`${process.env.NEXT_PUBLIC_URL}/api/auth/me`, {
-            method: "GET",
-            credentials: "include",
-        });
-        const data = await res.json();
-        if (!res.ok) {
-            setAuth({
-            isLoggedIn: false,
-            sessionLoading: false,
-            account_type: "",
-            });
-            setUserData(null);
-            console.error("Status:", res.status);
-            console.error("Response:", data);
-            return;
-        }
-        
-        console.log("me data",data);
+        const data = await fetchSession();
         if (data?.error){
-            console.log("hi");
             throw new Error(data?.error);
         }
         
@@ -169,17 +111,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode })  => {
     ) => {
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
         const user = userCredential.user;
-        //console.log("userCredential: ",userCredential);
-
-        // send user info to backend
-        const data : NewUserResponse = await fetchWithTokenAuth(`${process.env.NEXT_PUBLIC_URL}/api/auth/newUser`, {
-            method: "POST",
-            },
-            {
-                "username": username,
-            }
-        );
-        console.log("success");
+        const data = await createUserProfile(username);
 
         await sendEmailVerification(user, {
             url: process.env.NEXT_PUBLIC_FRONDEND_URL + "/email-verification",
@@ -194,24 +126,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode })  => {
 
     const login_auth = async (firebaseIdToken: string) => {
         try {
-            const res = await fetch(`${process.env.NEXT_PUBLIC_URL}/api/auth/sessionLogin`, {
-                method: "POST",
-                headers: {
-                "Content-Type": "application/json",
-                },
-                credentials: "include",
-                body: JSON.stringify({
-                idToken: firebaseIdToken,
-                }),
-            });
-            console.log("login auth ...");
-            const data = await res.json();
-            if (!res.ok) {
-                throw new Error(data.error );
-            }
-
-            
-            console.log("data: ",data);
+            const data = await loginSession(firebaseIdToken);
 
             setAuth({
                 isLoggedIn: true,
@@ -242,10 +157,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode })  => {
 
     const logout_auth = async () => {
         try {
-            await fetch(`${process.env.NEXT_PUBLIC_URL}/api/auth/sessionLogout`, {
-                method: "POST",
-                credentials: "include",
-            });
+            await logoutSession();
             } catch (error) {
             console.error("logout_auth error:", error);
             } finally {
@@ -260,7 +172,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode })  => {
 
     const set_user_detail = (
         userId: string,
-        data: any,
+        data: Omit<UserData, "id">,
         type: "user" | "admin"
     ) => {      // saving user information
         let parsedData : UserData;

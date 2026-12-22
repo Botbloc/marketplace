@@ -1,13 +1,6 @@
-type Column<T> = {
-  key: keyof T;
-  label: string;
-};
+import type { TableProps } from "../../types/Components";
 
-type TableProps<T> = {
-  content: T[];
-  columns: Column<T>[];
-};
-
+/** Renders a compact table using the supplied row keys and column labels. */
 const Table = <T extends { id: string | number },>({
   content,
   columns,
