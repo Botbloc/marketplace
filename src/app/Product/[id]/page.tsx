@@ -2,9 +2,7 @@
 import React from "react";
 import type { ProductPageProps } from "../../../types/Product";
 //import {useContext} from "react";
-import Button from "../../../components/elements/Button"
 import Product from "../../../components/sections/Product"
-import Search_bar from '../../../components/sections/Search_bar';
 import Product_display from '../../../components/sections/Product_display';
 
 /*

@@ -1,7 +1,6 @@
 "use client";
 import React, { useContext,useState, useEffect, useMemo ,useRef} from "react";
 import Sidebar from '../../components/layout/Product_Filter';
-import Search_bar from '../../components/sections/Search_bar';
 import product_logic from "../../global_quantity/ProductContext";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import SubHeader from "../../components/layout/SubHeader";

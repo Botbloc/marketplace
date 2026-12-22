@@ -3,7 +3,6 @@ import React from 'react';
 import Link from 'next/link';
 import {useState, useContext} from 'react';
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
-import LoginForm from '../../components/sections/LoginForm';
 import { signInWithEmailAndPassword } from "firebase/auth";
 import {auth} from "../../lib/firebase";
 import ConfirmationButton from '../../components/elements/ConfirmationButton';

@@ -1,5 +1,4 @@
 import type { InputHTMLAttributes, MouseEvent, ReactNode } from "react";
-import type { TableColumn } from "./AdminDataTable";
 
 export type InputFieldProps = InputHTMLAttributes<HTMLInputElement> & {
   wrapperClassName?: string;
@@ -20,11 +19,6 @@ export type NotificationProps = {
   visible?: boolean;
   onClose?: () => void;
   duration?: number;
-};
-
-export type TableProps<T> = {
-  content: T[];
-  columns: Pick<TableColumn<T>, "key" | "label">[];
 };
 
 export type SidebarLayerProps = {

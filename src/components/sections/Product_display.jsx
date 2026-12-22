@@ -1,6 +1,5 @@
 "use client";
 import React from "react";
-import Carousel from "../elements/Carousel";
 import {useContext, useRef, useCallback, useEffect,useState} from "react";
 import ProductContext from "../../global_quantity/ProductContext";
 import { useRouter } from "next/navigation";

@@ -3,7 +3,6 @@
   import Header from '../components/layout/Header';
   import Footer from '../components/layout/Footer';
   import ScrollToAnchor from '../utils/ScrollToAnchor';
-  import Search_bar from '../components/sections/Search_bar';
   //import "./globals.css"
   //import "../assets/scss/style.scss";
   import "../assets/scss/main.scss";
