@@ -1,339 +1,326 @@
-"use client";
-//import React from "react";
-import {useState, useEffect, useContext, useRef} from "react";
-import cart_logic from "../../global_quantity/CartContext";
-import product_logic from "../../global_quantity/ProductContext";
+﻿"use client";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import {useRouter} from "next/navigation";
-import image2 from "../../assets/images/landscape-placeholder.svg";
-import trash_bin from "../../assets/images/trash_can.svg";
-import Product_display from '../../components/sections/Product_display';
+import CartContext from "../../global_quantity/CartContext";
+import ProductContext from "../../global_quantity/ProductContext";
+import Product_display from "../../components/sections/Product_display";
+import ProductVisual from "../../components/elements/ProductVisual";
+import BlocIcon from "../../components/elements/BlocIcon";
+import { formatProductPrice } from "../../utils/productPresentation";
 
-const template_product = [
-    {
-        "id" : 0,
-        "product_name" : "Product 1",
-        "price" : 100,
-        "currency" : "$",
-        "quantity" : 3
-    },
-    {
-        "id" : 1,
-        "product_name" : "Product 2",
-        "price" : 300,
-        "currency" : "$",
-        "quantity" : 2
-    },
-    {
-        "id" : 2,
-        "product_name" : "Product 3",
-        "price" : 600,
-        "currency" : "$",
-        "quantity" : 4
-    },
-    {
-        "id" : 3,
-        "product_name" : "Product 4",
-        "price" : 600,
-        "currency" : "$",
-        "quantity" : 4
-    },
-    {
-        "id" : 4,
-        "product_name" : "Product 5",
-        "price" : 600,
-        "currency" : "$",
-        "quantity" : 4
-    },
-    {
-        "id" : 5,
-        "product_name" : "Product 6",
-        "price" : 6000,
-        "currency" : "$",
-        "quantity" : 1
-    },
-    {
-        "id" : 6,
-        "product_name" : "Product 7",
-        "price" : 60,
-        "currency" : "$",
-        "quantity" : 1
-    },
-    {
-        "id" : 7,
-        "product_name" : "Product 8",
-        "price" : 200,
-        "currency" : "$",
-        "quantity" : 8
-    }
-]
-
-const Cart = () =>{
-    const [product_in_cart, setProduct] = useState([]);
-    const {product} = useContext(product_logic);
-    const {cart, addCart, removeCart} = useContext(cart_logic);
-    const [currency, setCurrency] = useState("$");
-    const [total, setTotal] = useState(0);
-    const router = useRouter();
-    const [selectedItem, setSelectedItem] = useState([]);
-    const [display,setDisplay] = useState();
-    const boxRef = useRef(null);
+const Cart = () => {
+    const { cart, cartLoaded, removeCart } = useContext(CartContext);
+    const { allProducts } = useContext(ProductContext);
+    const [selected, setSelected] = useState([]);
+    const [removing, setRemoving] = useState(false);
+    const [message, setMessage] = useState("");
+    const selectAllRef = useRef(null);
+    const selectedIds = selected.filter((id) => cart.some((item) => item.id === id));
+    const allSelected = cart.length > 0 && selectedIds.length === cart.length;
+    const itemCount = cart.reduce((count, item) => count + Number(item.quantity), 0);
+    const totals = Object.entries(
+        cart.reduce((sums, item) => {
+            const currency = item.currency || "$";
+            sums[currency] = (sums[currency] || 0) + Number(item.price) * Number(item.quantity);
+            return sums;
+        }, {})
+    );
 
     useEffect(() => {
-        const box = boxRef.current;
-        if (!box) return; // guard
+        if (selectAllRef.current)
+            selectAllRef.current.indeterminate = selectedIds.length > 0 && !allSelected;
+    }, [selectedIds.length, allSelected, cartLoaded]);
 
-        let leaveTimer, idleTimer;
-
-        const handleMouseOver = () => {
-            clearTimeout(leaveTimer);
-            box.classList.add("show-scrollbar");
-        };
-
-        const handleMouseOut = () => {
-            leaveTimer = setTimeout(() => {
-                box.classList.remove("show-scrollbar");
-            }, 120);
-        };
-
-        const handleScroll = () => {
-            box.classList.add("show-scrollbar");
-            clearTimeout(idleTimer);
-            idleTimer = setTimeout(() => {
-                box.classList.remove("show-scrollbar");
-            }, 600);
-        };
-
-        box.addEventListener("mouseover", handleMouseOver);
-        box.addEventListener("mouseout", handleMouseOut);
-        box.addEventListener("scroll", handleScroll);
-
-        return () => {
-            box.removeEventListener("mouseover", handleMouseOver);
-            box.removeEventListener("mouseout", handleMouseOut);
-            box.removeEventListener("scroll", handleScroll);
-        };
-    },[]);
-
-    // get data from context
-    useEffect(() => {
-        console.log("hi");
-        setDisplay(image2);
-        if (cart.length >= 0){
-            setProduct(cart);
-            calculateTotal();
+    const remove = async (ids) => {
+        if (removing) return;
+        setRemoving(true);
+        setMessage("");
+        try {
+            const error = await removeCart(ids);
+            if (error) setMessage(String(error));
+            else {
+                const removedIds = Array.isArray(ids) ? ids : [ids];
+                setSelected((previous) => previous.filter((id) => !removedIds.includes(id)));
+                setMessage(
+                    removedIds.length === 1
+                        ? "Component removed from your cart."
+                        : "Selected components removed from your cart."
+                );
+            }
+        } catch {
+            setMessage("We couldn’t update your cart. Please try again.");
+        } finally {
+            setRemoving(false);
         }
-    },[cart])
+    };
 
-    const calculateTotal = () => {
-        let temp = 0;
-        cart.map(({quantity, price}) => {
-            temp += quantity * price;
-        })
-        setTotal(temp);
-    }
-
-    const generateHeader = (e) => {
-        return(
-            <div className="product_header">
-                <div className="checkbox_wrapper">
-                    <input 
-                        className="header_checkbox"
-                        type="checkbox"
-                        checked={selectedItem.length === product_in_cart.length && selectedItem.length>0}
-                        onClick={
-                            (e)=> {
-                                e.stopPropagation();
-                                if (e.target.checked) {
-                                // select all
-                                    setSelectedItem(product_in_cart.map(item => item.id));
-                                } else {
-                                // clear all
-                                    setSelectedItem([]);
-                                }
-                                console.log("selected item id list: ", selectedItem);
-                            }
-                        }
-                    >
-                    </input>
-                </div>
-                <div className="header_center_module">
-                    <div className="item_detail_module_header">
-                        <div className="cell">
-                            Product
-                        </div>
-                    </div>
-                        
-                    <div className="item_price_module_header">
-                        <div className="cell">
-                            Unit Price
-                        </div>
-                        <div className="cell">
-                            Qty
-                        </div>
-                        <div className="cell">
-                            Subtotal
-                        </div>
-                    </div>
-                </div>
-                <div className="delete_module">
-                    <img 
-                        src={trash_bin.src} 
-                        alt="Logo" 
-                        className="delete_button_img"
-                        onClick={(e)=> {
-                            e.stopPropagation();
-                            console.log("selectedItem: ", selectedItem);
-                            removeCart(selectedItem);
-                            
-                        }}
-                        />
-                </div>
-                
-            </div>
-        )
-    }
-
-    const generateProductEntity = (e) => {
-        const href = "product/";
-        if (product_in_cart.length === 0){
-            return(
-                <div ref={boxRef} className="empty_container">
-                    <span>No product selected in cart</span>
-                </div>
-            )
-        }
-        else{
-            return(
-                <div ref={boxRef} className="product_container">
-                    {//console.log("product from context: ", product)
-                    }
-                    {product_in_cart.map((item) => {
-                        return(
-                            
-                            <div className=
-                                "product_in_cart" 
-                                key={item.id}
-                                onClick={()=> router.push(href + item.id)}
-                                >
-                                    <div className="checkbox_wrapper">
-                                        <input
-                                            type="checkbox"
-                                            checked={selectedItem.includes(item.id)}
-                                            onClick={
-                                                (e)=> {
-                                                    e.stopPropagation();
-                                                    if (e.target.checked) {
-                                                        setSelectedItem([...selectedItem, item.id]);
-                                                    }
-                                                    else{
-                                                        setSelectedItem(prev => prev.filter(id => id !== item.id));
-                                                    }
-                                                }
-                                            }   
-                                            className= "item_checkbox"
-                                        >
-                                        </input>
-                                    </div>
-                                    <div className="item_center_module">
-                                        <div className="item_name_module">
-                                        
-                                            <div className="cell">
-                                                <div className=" product_img">
-                                                
-                                                        <img src={display.src} className="large_img_config"/>
-                                                        
-                                                </div>
-                                            </div>
-
-                                            <div className="cell">
-                                                
-                                                <span>{item.product_name}</span>
-                                            </div>
-                                            
-                                        </div>
-                                        <div className="item_price_module">
-                                            <div className="cell">{item.currency + " " + item.price}</div>
-                                            <div className="cell">{item.quantity}</div>
-                                            <div className="cell">{item.currency + " " + item.price * item.quantity}</div>
-                                        </div>
-                                    </div>
-                                    <div className="delete_module">
-                                        <img 
-                                            src={trash_bin.src} 
-                                            alt="Logo" 
-                                            className="delete_button_img"
-                                            onClick={(e)=> {
-                                                e.stopPropagation();
-                                                console.log("clicked");
-                                                removeCart(item.id);
-                                            }}
-                                            />
-                                    </div>
-                            </div>      
-                        )                 
-                    })}
-            </div>
-        )
-        }
-        
-    }
-
-    const dummy = 120;
-    return(
-        product_in_cart != undefined
-        && 
-        <div>
-            <div className="cart_window">
+    return (
+        <div className="bloc-page bloc-cart">
+            <div className="cart_window bloc-container">
+                <nav className="cart-breadcrumb" aria-label="Breadcrumb">
+                    <Link href="/">Home</Link>
+                    <span aria-hidden="true">/</span>
+                    <Link href="/productlist">Shop</Link>
+                    <span aria-hidden="true">/</span>
+                    <span aria-current="page">Cart</span>
+                </nav>
                 <div className="cart_heading">
-
-                    <h4>Your Shopping Cart</h4>
-                    
-                    {/*
-                    <div className="heading_purchase">
-                        <h4>Total: ${total.toFixed(2)}</h4>
-                        <button>Proceed to checkout</button>
-                    </div>*/}
-                    
+                    <div>
+                        <p className="bloc-eyebrow">Your next build starts here</p>
+                        <h1>Your shopping cart.</h1>
+                        <p>
+                            {cartLoaded
+                                ? `${itemCount} item${
+                                      itemCount === 1 ? "" : "s"
+                                  } for your next idea.`
+                                : "Loading your components…"}
+                        </p>
+                    </div>
+                    <Link href="/productlist" className="bloc-text-link">
+                        <BlocIcon name="arrow" size={17} style={{ transform: "rotate(180deg)" }} />
+                        Continue shopping
+                    </Link>
                 </div>
                 <div className="cart_session">
-                    <div className="cart_detail">   
-
-                        {generateHeader()}
-                        {generateProductEntity(product_in_cart)}
-
-                    </div>
-                    <div className="payment_session">
-                        <h5>Order Summary</h5>
+                    <section
+                        className="cart_detail"
+                        aria-labelledby="cart-products-heading"
+                        aria-busy={!cartLoaded || removing}
+                    >
+                        <div className="cart-list-heading">
+                            <div>
+                                <h2 id="cart-products-heading">Your components</h2>
+                                <span>
+                                    {cart.length} product{cart.length === 1 ? "" : "s"}
+                                </span>
+                            </div>
+                            <button
+                                type="button"
+                                className="cart-remove-selected"
+                                onClick={() => remove(selectedIds)}
+                                disabled={!selectedIds.length || removing}
+                            >
+                                <BlocIcon name="close" size={15} />
+                                Remove selected
+                                {selectedIds.length > 0 ? ` (${selectedIds.length})` : ""}
+                            </button>
+                        </div>
+                        {!cartLoaded ? (
+                            <div className="cart-empty" role="status">
+                                <BlocIcon name="bag" size={34} />
+                                <h3>Getting your cart ready.</h3>
+                                <p>Your components are on their way.</p>
+                            </div>
+                        ) : cart.length === 0 ? (
+                            <div className="cart-empty">
+                                <span className="cart-empty-icon">
+                                    <BlocIcon name="bag" size={30} />
+                                </span>
+                                <h3>A little space for your next idea.</h3>
+                                <p>
+                                    Your cart is empty. Find the right building blocks in the
+                                    marketplace.
+                                </p>
+                                <Link
+                                    href="/productlist"
+                                    className="bloc-button bloc-button-primary"
+                                >
+                                    Explore components
+                                    <BlocIcon name="arrow" size={17} />
+                                </Link>
+                            </div>
+                        ) : (
+                            <div className="product_container">
+                                <table className="cart-table">
+                                    <caption className="visually-hidden">
+                                        Components in your shopping cart
+                                    </caption>
+                                    <thead>
+                                        <tr>
+                                            <th className="cart-select-cell">
+                                                <input
+                                                    ref={selectAllRef}
+                                                    type="checkbox"
+                                                    aria-label="Select all products"
+                                                    checked={allSelected}
+                                                    disabled={removing}
+                                                    onChange={(event) =>
+                                                        setSelected(
+                                                            event.target.checked
+                                                                ? cart.map((item) => item.id)
+                                                                : []
+                                                        )
+                                                    }
+                                                />
+                                            </th>
+                                            <th scope="col">Product</th>
+                                            <th scope="col" className="cart-unit-price">
+                                                Unit price
+                                            </th>
+                                            <th scope="col" className="cart-quantity">
+                                                Qty
+                                            </th>
+                                            <th scope="col" className="cart-subtotal">
+                                                Subtotal
+                                            </th>
+                                            <th>
+                                                <span className="visually-hidden">Remove</span>
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {cart.map((item) => {
+                                            const product =
+                                                allProducts.find(
+                                                    (product) =>
+                                                        product.id.toLowerCase() ===
+                                                        item.id.toLowerCase()
+                                                ) || item;
+                                            return (
+                                                <tr
+                                                    key={item.id}
+                                                    className={
+                                                        selectedIds.includes(item.id)
+                                                            ? "is-selected"
+                                                            : ""
+                                                    }
+                                                >
+                                                    <td className="cart-select-cell">
+                                                        <input
+                                                            type="checkbox"
+                                                            aria-label={`Select ${item.product_name}`}
+                                                            checked={selectedIds.includes(item.id)}
+                                                            disabled={removing}
+                                                            onChange={(event) =>
+                                                                setSelected((previous) =>
+                                                                    event.target.checked
+                                                                        ? [...previous, item.id]
+                                                                        : previous.filter(
+                                                                              (id) => id !== item.id
+                                                                          )
+                                                                )
+                                                            }
+                                                        />
+                                                    </td>
+                                                    <td>
+                                                        <Link
+                                                            href={`/product/${encodeURIComponent(
+                                                                item.id
+                                                            )}`}
+                                                            className="cart-product-link"
+                                                        >
+                                                            <span className="cart-product-image">
+                                                                <ProductVisual
+                                                                    image={product.img}
+                                                                    name={item.product_name}
+                                                                    category={product.category}
+                                                                />
+                                                            </span>
+                                                            <span className="cart-product-name">
+                                                                <strong>{item.product_name}</strong>
+                                                                <span>
+                                                                    {product.category ||
+                                                                        "Robotics component"}
+                                                                </span>
+                                                                <small>SKU: {item.id}</small>
+                                                            </span>
+                                                        </Link>
+                                                    </td>
+                                                    <td className="cart-unit-price">
+                                                        {formatProductPrice(
+                                                            item.price,
+                                                            item.currency
+                                                        )}
+                                                    </td>
+                                                    <td className="cart-quantity">
+                                                        <span>{item.quantity}</span>
+                                                    </td>
+                                                    <td className="cart-subtotal">
+                                                        {formatProductPrice(
+                                                            item.price * item.quantity,
+                                                            item.currency
+                                                        )}
+                                                    </td>
+                                                    <td className="cart-remove-cell">
+                                                        <button
+                                                            type="button"
+                                                            className="cart-remove"
+                                                            disabled={removing}
+                                                            aria-label={`Remove ${item.product_name}`}
+                                                            onClick={() => remove(item.id)}
+                                                        >
+                                                            <BlocIcon name="close" size={17} />
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                        <p className="cart-update-status" role="status">
+                            {message}
+                        </p>
+                        <div className="cart-list-footer">
+                            <BlocIcon name="cube" size={17} />
+                            <span>One component closer to your next build.</span>
+                        </div>
+                    </section>
+                    <aside className="payment_session" aria-labelledby="cart-summary-heading">
+                        <p className="bloc-eyebrow">The bigger picture</p>
+                        <h2 id="cart-summary-heading">Order summary</h2>
                         <div className="calc_session">
                             <div className="total_calc">
-                                <span>Products</span>
-                                <span>${total.toFixed(2)}</span>
+                                <span>Items</span>
+                                <span>{itemCount}</span>
                             </div>
-                            <div className="total_calc">
-                                <span>Some cost</span>
-                                <span>$0</span>
+                            {totals.map(([currency, amount]) => (
+                                <div className="total_calc" key={currency}>
+                                    <span>Products{totals.length > 1 ? ` (${currency})` : ""}</span>
+                                    <strong>{formatProductPrice(amount, currency)}</strong>
+                                </div>
+                            ))}
+                            <div className="total_calc cart-delivery">
+                                <span>Delivery</span>
+                                <span>Confirmed with your order</span>
                             </div>
-                        </div> 
+                        </div>
                         <div className="total_cost">
-                            <div className="total_calc">
-                                <span>Total cost:</span>
-                                <span>${total.toFixed(2)}</span>
+                            <span>Subtotal</span>
+                            <div>
+                                {totals.length ? (
+                                    totals.map(([currency, amount]) => (
+                                        <strong key={currency}>
+                                            {formatProductPrice(amount, currency)}
+                                        </strong>
+                                    ))
+                                ) : (
+                                    <strong>{formatProductPrice(0)}</strong>
+                                )}
                             </div>
-                        </div>     
-                        <button className="payment_button">Proceed to checkout</button>
-                    </div>
+                        </div>
+                        <button
+                            type="button"
+                            className="payment_button bloc-button bloc-button-primary"
+                            disabled
+                        >
+                            Proceed to checkout
+                            <BlocIcon name="arrow" size={18} />
+                        </button>
+                        <p className="cart-checkout-note">
+                            Online checkout isn’t available yet. Contact us to discuss your order.
+                        </p>
+                        <Link href="/contact_us" className="bloc-text-link">
+                            Talk to BotBloc
+                            <BlocIcon name="arrow" size={16} />
+                        </Link>
+                    </aside>
                 </div>
-                
-                    
-                
-                
-            </div> 
-
-            <Product_display theme="Suggestion" />   
-        </div>    
-        
-    )
-} 
+            </div>
+            <Product_display theme="Suggestion" />
+        </div>
+    );
+};
 
 export default Cart;
