@@ -43,19 +43,25 @@ The easiest way to deploy your Next.js app is to use the [Vercel Platform](https
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
 
-## deploy to github through docs
-follow the succeeding steps in batch before committing and pushing:
+## Deploy to GitHub Pages
 
-```
-rm -rf docs
-npm run build
-mv out docs
-touch docs/.nojekyll
-cp docs/index.html docs/404.html
-```
+From the project root, run:
 
-or by running bash script(bash scripts/build-docs.sh):
-
-```
+```sh
 npm run docs
 ```
+
+This command works in PowerShell, Command Prompt, and Unix shells using Node.js.
+It builds the static export, then replaces `docs/` only after a successful build.
+The output includes `.nojekyll` and Next.js's generated `404.html`.
+The Bash entry point, `bash scripts/build-docs.sh`, delegates to the same command.
+
+Commit and push the generated `docs/` directory. In the repository's GitHub Pages
+settings, select the deployment branch and `/docs` folder. The configured base path
+is `/marketplace`.
+
+Product links use `/product?id=...` and load details from the backend in the browser,
+so adding a product does not require rebuilding the site. Older `/product/...` links
+must be updated. GitHub Pages serves static files and does not run Next.js middleware;
+URLs must use the exact route casing. Set the `NEXT_PUBLIC_URL` and Firebase environment
+variables before building, and configure the backend to accept requests from the Pages origin.

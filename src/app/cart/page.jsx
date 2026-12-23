@@ -204,7 +204,7 @@ const Cart = () => {
                                                     </td>
                                                     <td>
                                                         <Link
-                                                            href={`/product/${encodeURIComponent(
+                                                            href={`/product?id=${encodeURIComponent(
                                                                 item.id
                                                             )}`}
                                                             className="cart-product-link"

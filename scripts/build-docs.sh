@@ -1,16 +1,5 @@
-#!/bin/bash
-set -e  # exit if any command fails
+#!/usr/bin/env bash
+set -euo pipefail
 
-# Remove old docs
-rm -rf docs
-
-# Build project (Next.js, etc.)
-npm run build
-
-# Move export folder to docs
-mv out docs
-
-# Required for GitHub Pages
-touch docs/.nojekyll
-
-echo "✅ Docs ready in ./docs"
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+exec node scripts/build-docs.cjs

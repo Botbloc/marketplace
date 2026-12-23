@@ -6,7 +6,7 @@ import { categoryIcons, formatProductPrice } from "../../utils/productPresentati
 
 const ProductCard = ({ product, rank = 0 }) => (
     <Link
-        href={`/product/${encodeURIComponent(product.id)}`}
+        href={`/product?id=${encodeURIComponent(product.id)}`}
         className="bloc-product-card"
         data-ranked={rank > 0 ? "true" : undefined}
     >
